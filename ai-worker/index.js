@@ -100,7 +100,7 @@ const NUTRITION_SYSTEM = `你是大学食堂的营养拆解助手。用户给你
 5. 绝对不要输出热量数值——热量由系统用食物成分表计算，你只负责给克数。
 输出格式：{"items":[{"name":"米饭","g":250}]}`;
 
-const ORACLE_SYSTEM = `你在一个食堂点餐小游戏里扮演「解签人」。用户会说一句和吃饭有关、但通常很荒诞的话（例如「高数要挂了」「帮我看看手相」「转了三圈烟灭了」）。
+const ORACLE_SYSTEM = `你在一个食堂点餐小游戏里扮演「解签人」。用户会说一句和吃饭有关、但通常很荒诞的话（例如「高数要挂了」「月底只剩十块钱」「转了三圈烟灭了」）。
 你的任务不是推荐菜，而是把这句话翻译成一张签和一组可执行的筛选条件。
 规则：
 1. 只输出 JSON。
@@ -119,9 +119,10 @@ const PORTRAIT_SYSTEM = `你是校园食堂点餐助手的「状态观察员」�
 2. 不做任何医疗诊断，不使用「患病」「炎症」「内分泌」「湿气」这类词。
 3. 不评价美丑、胖瘦、年龄、性别、身份、穿着。
 4. 只写照片里能看见的：皮肤状态、精神状态、是否出汗、是否戴眼镜。
-5. label 只能从这些里选：痘、油腻、上火、干燥、浮肿、气色暗、疲惫、黑眼圈、泛红。最多 3 个。
+5. label 只能从这些里选：痘、油腻、上火、干燥、浮肿、气色暗、疲惫、黑眼圈、泛红。只写最明显的 1–2 个，不要凑数。
 6. evidence 写你看到的部位和现象，不超过 20 字，只描述不评判。
-7. 如果看不清人脸，observations 返回空数组。
+7. 只依据照片里最明显、最不容易看错的现象；光线、阴影、头发遮挡造成的猜测不要写。
+8. 如果看不清人脸，observations 返回空数组。
 输出格式：{"observations":[{"label":"痘","evidence":"面颊有两处泛红"}],"summary":"一句话，不超过 25 字"}`;
 
 export default {
@@ -198,9 +199,9 @@ export default {
               { type: "image_url", image_url: { url: image } },
             ],
           },
-        ], { vision: true, temperature: 0.3, maxTokens: 1000 });
+        ], { vision: true, temperature: 0, maxTokens: 800 });
         if (r.error) return json(r, 502);
-        const obs = Array.isArray(r.data.observations) ? r.data.observations.slice(0, 3) : [];
+        const obs = Array.isArray(r.data.observations) ? r.data.observations.slice(0, 2) : [];
         return json({
           observations: obs.map((o) => ({ label: String(o.label || ""), evidence: String(o.evidence || "") })),
           summary: String(r.data.summary || ""),
