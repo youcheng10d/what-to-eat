@@ -52,6 +52,7 @@ const ctx = await browser.newContext({
   isMobile: true,
   hasTouch: true,
   locale: "zh-CN",
+  reducedMotion: process.env.RM === "1" ? "reduce" : "no-preference",
 });
 const page = await ctx.newPage();
 const errors = [];
@@ -75,11 +76,27 @@ await page.fill("#oracleText", "高数要挂了，吃啥");
 
 const t0 = Date.now();
 await page.click("#oracleGo");
+// 逐帧采样轮盘的 transform，看它到底有没有真的在动（两种动效模式都适用）
+await page.evaluate(() => {
+  window.__angles = new Set();
+  window.__stopSample = false;
+  const el = document.getElementById("wheel");
+  const tick = () => {
+    const m = getComputedStyle(el).transform;
+    if (m && m !== "none") window.__angles.add(m);
+    if (!window.__stopSample) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+});
 if (process.argv.includes("--shot")) {
   await page.waitForTimeout(1100);
   await page.screenshot({ path: path.join(OUT, "wheel-spinning.png"), fullPage: false });
 }
 await page.waitForSelector("#oracleResult .oracle-card", { timeout: 12000 });
+const sampleInfo = await page.evaluate(() => {
+  window.__stopSample = true;
+  return { unique: window.__angles.size };
+});
 const elapsed = Date.now() - t0;
 
 const probe = await page.evaluate(() => {
@@ -102,6 +119,7 @@ const probe = await page.evaluate(() => {
 
 await page.screenshot({ path: path.join(OUT, "wheel-landing.png"), fullPage: false });
 console.log(`出结果耗时：${elapsed}ms`);
+console.log(`转动采样：${sampleInfo.unique} 个不同帧（>20 才算真在转）`);
 console.log(`指针偏差：${probe.offset}°（应 ≤3°）`);
 console.log(`落点高亮：is-landing=${probe.landing}，命中标签=${probe.hitLabels}`);
 console.log(errors.length ? "错误：\n" + errors.join("\n") : "控制台无错误");

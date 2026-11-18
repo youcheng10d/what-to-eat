@@ -27,7 +27,7 @@ const MIME = {
 http
   .createServer((req, res) => {
     const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
-    const target = path.join(ROOT, urlPath);
+    const target = path.join(ROOT, urlPath.endsWith("/") ? urlPath + "index.html" : urlPath);
     if (!target.startsWith(ROOT)) {
       res.writeHead(403).end("forbidden");
       return;

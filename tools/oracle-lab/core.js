@@ -113,8 +113,10 @@
       if (!btn) return;
       if (btn.dataset.act === "again") {
         const input = document.getElementById("ask");
+        const draw = document.getElementById("draw");
         input.value = "";
         box.hidden = true;
+        if (draw) draw.hidden = true;
         input.focus();
       } else if (btn.dataset.act === "pick") {
         btn.textContent = "记下了 ✓";

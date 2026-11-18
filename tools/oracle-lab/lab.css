@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 
 body {
   font-family: var(--font-body);
@@ -157,7 +158,7 @@ body {
 .hint { font-size: 11.5px; color: var(--text-sub); text-align: center; }
 
 /* —— 舞台通用 —— */
-.stage { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 250px; justify-content: center; }
+.stage { display: flex; flex-direction: column; align-items: center; gap: 18px; min-height: 250px; justify-content: center; }
 .stage-tip { font-size: 11.5px; color: var(--text-sub); text-align: center; }
 
 /* —— A：签筒 —— */
@@ -197,6 +198,17 @@ body {
   box-shadow: 0 8px 18px rgba(196, 122, 24, 0.35);
   transform: translate(-50%, -54px) rotate(0deg) !important;
   z-index: 3;
+}
+.stick.is-drawn::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: -1px;
+  right: -1px;
+  height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #d33a3a, #b02020);
+  box-shadow: 0 2px 4px rgba(176, 32, 32, 0.35);
 }
 .tube.is-shaking { animation: tube-shake 0.52s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
 @keyframes tube-shake {
@@ -261,6 +273,7 @@ body {
   border-radius: 50%;
   border: 7px solid #fff;
   background: conic-gradient(
+    from -22.5deg,
     #f8d3a8 0deg 45deg,
     #f3b982 45deg 90deg,
     #f8d3a8 90deg 135deg,
@@ -364,7 +377,12 @@ body {
   line-height: 1.35;
   max-height: 250px;
   padding-left: 4px;
+  opacity: 0;
+  transition: opacity 0.16s;
 }
+.sign-mark { opacity: 0; transition: opacity 0.16s; }
+.draw.is-card .sign-vertical,
+.draw.is-card .sign-mark { opacity: 1; }
 .sign-mark {
   position: absolute;
   top: 14px;
@@ -381,12 +399,38 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--sh-md);
-  padding: 22px 20px;
+  padding: 24px 22px;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   text-align: center;
 }
+.face-back::after {
+  content: "吃嘛";
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(201, 42, 42, 0.5);
+  border-radius: 8px;
+  color: rgba(201, 42, 42, 0.72);
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0;
+  transform: rotate(-8deg);
+}
 .back-kicker { font-size: 11px; letter-spacing: 2px; color: var(--primary); }
+.back-sign {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--text-sub);
+  padding: 4px 0 12px;
+  border-bottom: 1px dashed var(--border);
+  margin-bottom: 6px;
+}
 .face-back h2 { font-family: var(--font-display); font-size: 27px; line-height: 1.25; }
 .face-back p:last-child { font-size: 12.5px; color: var(--text-sub); }
 

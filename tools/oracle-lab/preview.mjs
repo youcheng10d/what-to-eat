@@ -32,7 +32,7 @@ function loadPlaywright() {
 fs.mkdirSync(SHOTS, { recursive: true });
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent((req.url || "/").split("?")[0]);
-  const target = path.join(ROOT, p);
+  const target = path.join(ROOT, p.endsWith("/") ? p + "index.html" : p);
   if (!target.startsWith(ROOT)) return res.writeHead(403).end();
   fs.readFile(target, (err, buf) => {
     if (err) return res.writeHead(404).end();
@@ -49,9 +49,18 @@ const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
 page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+page.on("response", (r) => { if (r.status() >= 400) console.log("HTTP", r.status(), r.url()); });
 
 await page.goto(`${BASE}/tools/oracle-lab/`, { waitUntil: "load" });
-await page.waitForFunction(() => !!(window.DB_REAL || window.DB) && window.LAB_APP, { timeout: 15000 });
+try {
+  await page.waitForFunction(() => !!(window.DB_REAL || window.DB) && window.LAB_APP, { timeout: 15000 });
+} catch (e) {
+  console.log("页面没准备好。已捕获：\n" + (errors.join("\n") || "（无错误输出）"));
+  console.log(await page.evaluate(() => ({
+    DB: !!window.DB, DB_REAL: !!window.DB_REAL, AI: !!window.AI, LAB: !!window.LAB, APP: !!window.LAB_APP,
+  })));
+  throw e;
+}
 await page.screenshot({ path: path.join(SHOTS, "a-idle.png"), fullPage: true });
 
 const t0 = Date.now();

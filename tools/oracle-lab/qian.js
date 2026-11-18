@@ -57,6 +57,7 @@
     // 3. 签条长成卡
     document.getElementById("signText").textContent = r.sign;
     document.getElementById("signTopic").textContent = r.topic || "随缘";
+    document.getElementById("backSign").textContent = `「${r.sign}」`;
     document.getElementById("backName").textContent = dish.name;
     document.getElementById("backMeta").textContent =
       `¥${dish.price}${dish.pricing === "weight" ? "（称重估）" : ""} · ${LAB.kcal(dish)} kcal · ${
@@ -69,19 +70,22 @@
     draw.style.borderRadius = "8px";
     void draw.offsetWidth;
     draw.classList.add("is-in");
-    await wait(T(140));
+    draw.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    await wait(T(120));
     draw.style.width = "252px";
     draw.style.height = "332px";
     draw.style.borderRadius = "16px";
-    await wait(T(330));
+    await wait(T(300));
+    draw.classList.add("is-card");
+    await wait(T(150));
 
     // 4. 翻面见菜
     draw.classList.add("is-flipped");
     await wait(T(520));
 
-    // 5. 结果与解释
+    // 5. 结果与解释（不抢滚动，卡已经居中）
     LAB.renderResult(r, dish);
-    result.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    result.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
   }
 
   buildSticks();
