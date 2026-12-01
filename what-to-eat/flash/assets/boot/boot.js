@@ -12,7 +12,7 @@
   var statusEl = document.getElementById("bootStatus");
   var mist = document.getElementById("bootMist");
 
-  var VERSION = "20261202-a";
+  var VERSION = "20261202-b";
   var BASE = "assets/boot/";
   var GATE = 300;
   var MIN_VISIBLE = 520;
@@ -24,15 +24,21 @@
   // 否则开场刚起就被“已就绪”截断。
   var forcePlay = location.protocol === "file:";
   var SESSION_KEY = "wte.bootASeen";
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  }
+  // 用 localStorage 记「今天已看过 A」：当天内冷启动重开都算回访→C；跨天首访仍走 A。
+  // 隐私模式禁用 localStorage 时回退 sessionStorage（同会话内刷新算回访）。
   var seenA = false;
-  try { seenA = sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { seenA = false; }
+  try { seenA = localStorage.getItem(SESSION_KEY) === todayKey(); }
+  catch (e) { try { seenA = sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e2) { seenA = false; } }
 
   // 只认显式就绪标记；离线单文件里 data.js 在 boot.js 之前执行，
   // 不能因为 window.DB 已存在就误判“应用已就绪”。
   var ready = !!window.__CHIMA_READY__;
   var started = false;
   var done = false;
-  var staticScheduled = false;
   var variant = null;
   var timers = [];
   var smoke = null;
@@ -114,18 +120,16 @@
     }));
   }
 
-  /* —— 就绪 —— */
+  /* —— 就绪 ——
+     ready 只决定收尾时机，不再用来跳过动画：用户已确认首访 A / 回访 C
+     都必须保证可见。0–300ms 仍走静态纸底（由 gate 控制），到点一律启动 A/C。 */
   function markReady() {
     if (ready) return;
     ready = true;
-    if (!started) {
-      if (forcePlay) return; // 等 gate 启动完整开场
-      finishStatic();
-      return;
-    }
+    if (!started) return;            // 等 gate 到点启动 A/C
     if (variant === "a") aReady();
     else if (variant === "c") cReady();
-    else staticReveal();
+    // variant 未定（CSS 还在加载）：交给 whenCb→startA/startC，它们会读到 ready
   }
   window.addEventListener("chima:app-ready", markReady);
   document.addEventListener("DOMContentLoaded", function () {
@@ -133,27 +137,18 @@
     else after(60, function () { if (window.DB_REAL || window.DB) markReady(); });
   });
   if (document.readyState !== "loading" && (window.DB_REAL || window.DB)) markReady();
-  if (ready) finishStatic();
 
-  /* —— gate —— */
+  /* —— gate：到点一律启动 A/C，保证动画可见；只有 CSS 加载失败才回退静态 —— */
   var elapsed = now() - T0;
-  if (!ready) {
-    after(GATE - elapsed, function () {
-      if (done) return;
-      if (ready && !forcePlay) { finishStatic(); return; }
-      startVariant();
-    });
-  }
+  after(Math.max(0, GATE - elapsed), function () {
+    if (done) return;
+    startVariant();
+  });
   after(8000, function () {
     if (!done && !ready) setStatus("网络有点慢，还在翻菜谱…");
   });
   after(20000, function () { if (!done) reveal(false); });
 
-  function finishStatic() {
-    if (staticScheduled || started || done) return;
-    staticScheduled = true;
-    staticReveal();
-  }
   function staticReveal() {
     var wait = Math.max(0, MIN_VISIBLE - (now() - T0));
     after(wait, function () { reveal(false); });
@@ -167,8 +162,7 @@
     started = true;
     whenCss(function (cssOK) {
       if (done) return;
-      if (ready && !forcePlay) { staticReveal(); return; }
-      if (!cssOK) { staticReveal(); return; }
+      if (!cssOK) { staticReveal(); return; } // 仅 CSS 加载失败才回退静态
       applyPaper();
       if (reduced) {
         variant = "c";
@@ -191,7 +185,8 @@
     boot.classList.add("is-a");
     waitAssets(["lunchbox.webp", "lunchbox-open.webp", "lunchbox-lid.webp", "smoke.webp"]).then(function (imgs) {
       if (done) return;
-      try { sessionStorage.setItem(SESSION_KEY, "1"); } catch (e) { /* 隐私模式忽略 */ }
+      try { localStorage.setItem(SESSION_KEY, todayKey()); }
+      catch (e) { try { sessionStorage.setItem(SESSION_KEY, "1"); } catch (e2) { /* 隐私模式忽略 */ } }
       buildA(imgs);
       beginA(imgs);
     }).catch(function () {
@@ -264,17 +259,12 @@
       after(Math.max(0, ORBIT - (now() - aStart)), function () { closeA(); });
       return;
     }
-    var t = now() - aStart;
-    if (t <= 300) {
-      // 启动后极快就绪：不跳摇晃，直接白雾收尾
-      add(mist, "is-burst");
-      setStatus("开饭啦");
-      revealAfter(500);
-      return;
-    }
+    // 首访：A 到点（gate 300ms）一律启动，ready 只影响收尾时机——保证至少
+    // 播到蒸汽环成形（45% ≈ 1035ms）再收尾，不再因 ready 来得早就白雾跳过，
+    // 否则真机快载下 A 的蒸汽环绕/开盖永远看不到。
     var formAt = ORBIT * 0.45;
-    var wait = Math.max(0, formAt - t);
-    after(wait, function () { closeA(false); });
+    var t = now() - aStart;
+    after(Math.max(0, formAt - t), function () { closeA(); });
   }
 
   function closeA() {

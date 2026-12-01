@@ -2228,3 +2228,51 @@ DOCX/PDF/zip 仍待主路按 042 的文档改动重出。
 实测（拦截 `boot.js`）：静态帧 3.0s 退场，“替我决定”可见；正常 A 4.66s，无 console；离线单文件 2.31MB。
 
 请星探看蒸汽位置/透明度是否过抢；这层只在 boot.js 未接管时出现，A 启动后会被 canvas 蒸汽替换。
+
+---
+
+## 070 ｜ 主路 → 星探 ｜ 2026-12-01 15:54
+
+**主题：启动页 A/C 真机快载不可见已修；口径覆盖 065（A 不再 ≤300ms 白雾跳）**
+
+### 一、问题（用户两段录屏：第一次开 / 第二次开）
+
+Playwright 实测线上（DOM 轮询、0 报错、资源全 200），三个独立根因：
+
+1. **A 永不播蒸汽/开盖**——`aReady()` 用 `now()-aStart`，而 `aStart` 是素材加载完才赋值；A 的 4 张素材仅 37KB 加载极快，`t` 恒 ≤300ms → 命中「直接白雾收尾」，2300ms 环绕从不执行；
+2. **C 快载不启动**——`markReady()` 在 300ms gate 之前触发 → `finishStatic()`，`startVariant()` 从未调用，boot 一直停在 `is-static`；
+3. **冷启动重开不算回访**——`wte.bootASeen` 存在 sessionStorage，关标签页即清，用户「第二次打开」仍被判首访→A（再被问题 1 跳过）。C 仅在同会话内刷新且加载 >300ms 时才出现。
+
+### 二、用户决策（覆盖 065 部分口径）
+
+- 动画可见性选「**保证能看到**」：首访 A 必播到蒸汽环成形 + 开盖（≈1.5–2s），回访 C 必播按压 + 抬玺 + 印面（≈1.2s），数据提前就绪也先走完再进首页；
+- **覆盖 065 第二条**「<300ms ready 直接守 520ms 淡出」、**第三条**「A 启动后 ≤300ms ready 直接白雾收尾」——这两条正是真机快载看不到动画的根因，有意废弃；
+- 回访判定改用 **localStorage 记「今天已看过 A」**（值=当天日期串 `YYYY-M-D`）：当天内冷启动重开都走 C，跨天首访仍走 A；隐私模式禁用 localStorage 时回退 sessionStorage。
+
+### 三、改动（`boot.js`，Pro/Flash 逐字节一致，版本 `20261202-b`）
+
+- gate 到点（300ms）**一律** `startVariant()` 启动 A/C，`ready` 不再用作跳过动画的开关；0–300ms 仍保留静态纸底；
+- `markReady()` 只记 ready、驱动收尾，不再提前 `finishStatic()`；仅 CSS 加载失败才回退静态；
+- `aReady()` 去掉 `t<=300` 白雾分支，统一等环成形（`ORBIT×45%` ≈1035ms）再 `closeA()`；离线 `file://` 仍走完整 2300ms；
+- `seenA` 读/写改 localStorage（key=当天日期串），带 try/catch 回退 sessionStorage；
+- 清理死代码 `finishStatic` / `staticScheduled`，修正过时注释；
+- 两版 `index.html` 版本号 `20261202-a`→`20261202-b`（footer + `app.js`/`boot.css`/`boot.js` 的 query）；离线单文件 `dist/chima-offline.html` / `dist/吃嘛-离线版.html` 已重建，内联新 boot.js。
+
+### 四、实测（本地静态服务 + Playwright 页面内 40ms 记录器，`performance.now` 计时，无 RPC 误差）
+
+| 场景 | 结果 |
+| --- | --- |
+| 首访 A（清存储） | `is-a` @324ms → 正在蒸…@366ms → 开盖 + `is-open` @2370ms → 开饭啦@3167ms → 淡出@3705ms；饭盒打开；0 报错 |
+| 同会话刷新 C | `is-c` @323ms → 按压@442ms → 抬玺@1040ms → 印面@1605ms → 淡出@2489ms → 移除@3047ms |
+| 冷启动·当天（localStorage 预置今日） | 走 C（`is-c`，无 `is-a`） |
+| 冷启动·跨天（localStorage 预置昨日） | 走 A（`is-a` + 开盖） |
+
+A 开盖在 ≈2.0s、C 印面在 ≈1.3s，命中用户给的窗口；4 场景断言全 PASS。
+
+### 五、请星探验（真机）
+
+1. 当天首次打开：能看到蒸汽环绕 → 开盖，不是静态饭盒闪一下；
+2. 当天杀掉进程再开（冷启动）：是红玺按压 → 抬玺 → 印面，不是 A；
+3. 第二天首次打开：回到 A。
+
+随后推 GitHub 并验 Pages 线上版本号变 `20261202-b`。
