@@ -50,6 +50,14 @@
       width: 14px; height: 10px; border: 2px solid #c2410c;
       border-radius: 50%; background: #ffd9b0;
     }
+    .boot.is-static .boot-cssbox {
+      transform-origin: 50% 70%;
+      animation: bootCssBreathe 2.4s ease-in-out infinite;
+    }
+    @keyframes bootCssBreathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.015); }
+    }
     .boot .boot-brand {
       font-family: "Kaiti SC", "STKaiti", "KaiTi", "FangSong", serif;
       font-size: clamp(34px, 10.5vw, 40px); font-weight: 700; line-height: 1;
@@ -63,7 +71,10 @@
       position: absolute; inset: -30%; z-index: 4; pointer-events: none;
       opacity: 0; transform: scale(0.2); will-change: transform, opacity;
     }
-    @media (prefers-reduced-motion: reduce) { .boot { transition: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .boot { transition: none; }
+      .boot.is-static .boot-cssbox { animation: none; }
+    }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
   <link rel="stylesheet" href="styles.css?v=20261113-wheel" />
@@ -337,6 +348,20 @@
   <script src="app.js?v=20261201-boot" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261201-boot" />
   <script src="assets/boot/boot.js?v=20261201-boot"></script>
+  <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->
+  <script>
+    setTimeout(function () {
+      var b = document.getElementById("bootScreen");
+      if (!b || window.__CHIMA_BOOT_ACTIVE__ || b.classList.contains("is-revealing")) return;
+      b.classList.add("is-revealing");
+      document.body.classList.remove("is-booting");
+      var app = document.querySelector(".app");
+      if (app) app.removeAttribute("aria-busy");
+      window.__CHIMA_BOOT_DONE__ = true;
+      try { window.dispatchEvent(new Event("chima:boot-done")); } catch (e) {}
+      setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 520);
+    }, 2200);
+  </script>
 
   <!-- 排障：资源没加载全时（样式/数据），用内联样式给一句人话，不依赖 styles.css -->
   <script>

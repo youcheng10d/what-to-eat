@@ -6,6 +6,7 @@
 
   var boot = document.getElementById("bootScreen");
   if (!boot) return;
+  window.__CHIMA_BOOT_ACTIVE__ = true;
   var stage = boot.querySelector(".boot-stage");
   var brand = document.getElementById("bootBrand");
   var statusEl = document.getElementById("bootStatus");
