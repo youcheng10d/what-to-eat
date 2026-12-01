@@ -13,6 +13,28 @@ const OUT = path.join(ROOT, "dist", "chima-offline.html");
 
 let html = fs.readFileSync(path.join(SRC, "index.html"), "utf8");
 
+// 启动页图片：Web 版走 assets/boot/ 相对路径；离线单文件必须 base64 内联，
+// 否则 file:// 打开会丢图。boot.js 通过 window.__BOOT_ASSET_MAP__ 取图。
+const BOOT_FILES = [
+  "bg-paper.webp",
+  "lunchbox.webp",
+  "lunchbox-open.webp",
+  "lunchbox-lid.webp",
+  "smoke.webp",
+  "seal.webp",
+  "seal-imprint.webp",
+];
+const bootMap = {};
+for (const name of BOOT_FILES) {
+  const file = path.join(SRC, "assets", "boot", name);
+  if (!fs.existsSync(file)) {
+    console.warn(`警告：缺少启动页素材 ${file}`);
+    continue;
+  }
+  bootMap[name] = `data:image/webp;base64,${fs.readFileSync(file).toString("base64")}`;
+}
+const bootMapScript = `<script>window.__BOOT_ASSET_MAP__ = ${JSON.stringify(bootMap)};</script>`;
+
 // 1) 内联样式
 html = html.replace(/<link[^>]*rel="stylesheet"[^>]*href="([^"?]+)(?:\?[^"]*)?"[^>]*>/g, (_m, href) => {
   const css = fs.readFileSync(path.join(SRC, href), "utf8");
@@ -27,7 +49,8 @@ html = html.replace(/<script[^>]*src="([^"?]+)(?:\?[^"]*)?"[^>]*><\/script>/g, (
   // JS 里若出现 </script> 会提前闭合标签，这里做转义（字符串内等价）
   const safe = js.replace(/<\/script>/gi, "<\\/script>");
   inlined.push(`${src} (${(js.length / 1024).toFixed(0)} KB)`);
-  return `<script>\n${safe}\n</script>`;
+  const extra = src === "assets/boot/boot.js" ? bootMapScript : "";
+  return `${extra}<script>\n${safe}\n</script>`;
 });
 
 // 3) 离线版不连 AI：请求不到 workers.dev，留着只会让按钮卡 20 秒超时

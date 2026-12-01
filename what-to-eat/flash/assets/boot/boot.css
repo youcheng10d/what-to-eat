@@ -1,0 +1,296 @@
+/* boot.css — 国赛启动页 A（蒸汽饭盒）/ C（红玺按压）
+   由 boot.js 在 300ms gate 之后启用；首帧静态样式内联在 index.html 里。 */
+
+.boot {
+  background-color: #e8c9a3;
+}
+
+.boot.is-static .boot-cssbox { display: block; }
+.boot.is-a .boot-cssbox,
+.boot.is-c .boot-cssbox { display: none; }
+
+/* —— 舞台 —— */
+.boot .boot-stage {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: min(320px, 86vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+/* —— A：3D 饭盒 —— */
+.boot .lunchbox {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  transform-origin: 50% 82%;
+}
+.boot .box-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transform-origin: 50% 82%;
+  transition: opacity 300ms ease, transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform, opacity;
+}
+.boot .box-open { opacity: 0; transform: scale(0.94); }
+.boot .lunchbox.is-open .box-closed { opacity: 0; transform: translateY(-30px) scale(1.04); }
+.boot .lunchbox.is-open .box-open { opacity: 1; transform: scale(1); }
+.boot .lunchbox.is-open { animation: bootBoxBurst 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.boot .lid-3d {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  z-index: 3;
+  width: 180px;
+  height: auto;
+  opacity: 0;
+  transform: translateX(-50%) translateY(0) rotate(0);
+  transform-origin: 50% 80%;
+  pointer-events: none;
+}
+.boot .lunchbox.is-open .lid-3d { animation: bootLidFly 820ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+@keyframes bootLidFly {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(0) rotate(0) scale(1);
+    animation-timing-function: cubic-bezier(0.15, 0.75, 0.3, 1);
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-38px) rotate(-6deg) scale(1.01);
+    animation-timing-function: cubic-bezier(0.15, 0.75, 0.3, 1);
+  }
+  42% {
+    opacity: 1;
+    transform: translateX(calc(-50% + 10px)) translateY(-118px) rotate(-24deg) scale(0.99);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35);
+  }
+  72% {
+    opacity: 0.75;
+    transform: translateX(calc(-50% + 38px)) translateY(-64px) rotate(6deg) scale(0.98);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(-50% + 68px)) translateY(-18px) rotate(28deg) scale(0.96);
+  }
+}
+
+@keyframes bootRattleSoft {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  12% { transform: translate(-1.5px, 0) rotate(-0.5deg); }
+  24% { transform: translate(1.5px, 0) rotate(0.5deg); }
+  36% { transform: translate(-1px, 0) rotate(-0.35deg); }
+  48% { transform: translate(1px, 0) rotate(0.35deg); }
+  60% { transform: translate(0, 0) rotate(0); }
+}
+@keyframes bootTick {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  30% { transform: translate(-2px, 0) rotate(-0.8deg); }
+  60% { transform: translate(2px, 0) rotate(0.8deg); }
+}
+@keyframes bootRattleHard {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  10% { transform: translate(-7px, 2px) rotate(-3deg); }
+  20% { transform: translate(7px, -2px) rotate(3deg); }
+  30% { transform: translate(-6px, 1px) rotate(-2.4deg); }
+  40% { transform: translate(6px, -1px) rotate(2.4deg); }
+  50% { transform: translate(-5px, 2px) rotate(-2deg); }
+  60% { transform: translate(5px, -2px) rotate(2deg); }
+}
+@keyframes bootLidRattle {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-2px) rotate(-0.8deg); }
+}
+@keyframes bootBoxBurst {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.boot .lunchbox.is-tick { animation: bootTick 220ms ease-in-out; }
+.boot .lunchbox.is-rattle-soft { animation: bootRattleSoft 600ms ease-in-out 1; }
+.boot .lunchbox.is-rattle-hard { animation: bootRattleHard 260ms ease-in-out infinite; }
+.boot .lunchbox.is-rattle-hard .lid-3d { animation: bootLidRattle 160ms ease-in-out infinite; }
+
+/* —— 品牌与状态 —— */
+.boot .boot-brand {
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "FangSong", serif;
+  font-size: clamp(34px, 10.5vw, 40px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  color: #2b1a10;
+}
+.boot .boot-brand .accent { color: #c2410c; }
+.boot .boot-status {
+  min-height: 20px;
+  font-size: 13px;
+  color: #7a5c46;
+  text-align: center;
+}
+
+/* —— C：3D 玉玺 + 2D 印面 —— */
+.boot .seal-stage {
+  display: none;
+  position: relative;
+  width: 180px;
+  height: 190px;
+  place-items: center;
+}
+.boot.is-c .seal-stage { display: grid; }
+.boot.is-c .lunchbox,
+.boot.is-c .boot-brand { display: none; }
+
+.boot .seal-wrap {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  display: grid;
+  place-items: center;
+  transition: opacity 250ms ease;
+}
+.boot .seal-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 100px;
+  height: 16px;
+  transform: translateX(-50%) scale(0.7);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(80, 20, 10, 0.24), transparent 70%);
+  opacity: 0;
+}
+.boot .seal-imprint {
+  position: absolute;
+  z-index: 1;
+  width: 140px;
+  height: 125px;
+  object-fit: cover;
+  display: block;
+  border-radius: 4px;
+  opacity: 0;
+  transform: scale(0.92);
+  box-shadow: 0 10px 24px rgba(90, 20, 10, 0.18);
+}
+.boot .seal-imprint.is-imprinted { opacity: 1; transform: scale(1); }
+.boot .seal-imprint.is-waiting { animation: bootSealBreathe 2.2s ease-in-out 2; }
+.boot .seal-3d {
+  position: absolute;
+  z-index: 2;
+  width: 170px;
+  height: 170px;
+  object-fit: contain;
+  display: block;
+  opacity: 0;
+  transform: translateY(-60px) scale(1.08);
+  transform-origin: 50% 88%;
+  will-change: transform, opacity;
+}
+.boot .seal-ring {
+  position: absolute;
+  z-index: 0;
+  width: 150px;
+  height: 135px;
+  border-radius: 8px;
+  border: 2px solid rgba(180, 35, 24, 0.32);
+  opacity: 0;
+}
+.boot .seal-stage.is-press .seal-3d { animation: bootSealPress 600ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.boot .seal-stage.is-press .seal-shadow { animation: bootSealShadow 520ms ease-out forwards; }
+.boot .seal-stage.is-press .seal-ring { animation: bootSealRing 550ms 120ms ease-out forwards; }
+.boot .seal-stage.is-lift .seal-3d { animation: bootSealLift 420ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.boot .seal-stage.is-imprint .seal-imprint { animation: bootImprintIn 300ms ease-out forwards; }
+
+@keyframes bootSealPress {
+  0% { opacity: 0; transform: translateY(-60px) scale(1.08); }
+  55% { opacity: 1; transform: translateY(0) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(0.99); }
+}
+@keyframes bootSealLift {
+  0% { opacity: 1; transform: translateY(0) scale(0.99); }
+  100% { opacity: 0; transform: translateY(-44px) scale(1.04); }
+}
+@keyframes bootImprintIn {
+  0% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes bootSealShadow {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  55% { opacity: 0.8; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0.55; transform: translateX(-50%) scale(1.06); }
+}
+@keyframes bootSealRing {
+  0% { opacity: 0.7; transform: scale(0.6); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes bootSealBreathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.94; }
+}
+
+/* —— 开盖白雾 —— */
+.boot .boot-mist {
+  position: absolute;
+  inset: -30%;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.2);
+  will-change: transform, opacity;
+  background:
+    radial-gradient(circle at 46% 48%, #fff 0 28%, rgba(255, 255, 255, 0.98) 40%, rgba(255, 255, 255, 0.70) 55%, transparent 72%),
+    radial-gradient(circle at 58% 42%, #fff 0 22%, rgba(255, 255, 255, 0.95) 36%, transparent 60%),
+    radial-gradient(circle at 52% 58%, #fff 0 24%, rgba(255, 255, 255, 0.90) 40%, transparent 64%);
+}
+.boot .boot-mist.is-burst { animation: bootMistBurst 680ms ease-out forwards; }
+@keyframes bootMistBurst {
+  0% { opacity: 0; transform: scale(0.18); }
+  25% { opacity: 1; transform: scale(0.9); }
+  55% { opacity: 1; transform: scale(1.5); }
+  100% { opacity: 1; transform: scale(2.6); }
+}
+
+/* —— 画布 —— */
+.boot .boot-cloud,
+.boot .boot-smoke {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.boot .boot-cloud { z-index: 0; }
+.boot .boot-smoke { z-index: 3; }
+
+/* —— 减少动态：C 静态 —— */
+@media (prefers-reduced-motion: reduce) {
+  .boot,
+  .boot * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .boot .seal-3d {
+    display: none;
+  }
+  .boot .seal-imprint {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .boot .seal-shadow {
+    opacity: 0.55;
+    transform: translateX(-50%) scale(1);
+  }
+  .boot .seal-ring { opacity: 0; }
+  .boot.is-c .boot-brand { display: none; }
+}

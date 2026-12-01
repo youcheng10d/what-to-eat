@@ -5,10 +5,81 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="吃嘛 —— 拯救干饭人的选择困难症，从两千多道真实食堂菜品里替你做决定。" />
   <title>吃嘛 · 拯救选择困难症</title>
+  <script>window.__CHIMA_BOOT_T0__ = performance.now();</script>
+  <!-- 启动页首帧：纯 CSS，不依赖 styles.css 与图片；300ms 后交给 assets/boot/boot.css -->
+  <style>
+    html { background: #f3ddc2; }
+    body.is-booting { overflow: hidden; }
+    .boot {
+      position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+      display: block; opacity: 1;
+      transition: opacity 450ms ease;
+      background-color: #e8c9a3;
+      background-image:
+        radial-gradient(620px 320px at 88% -60px, rgba(255, 244, 224, 0.55), transparent 60%),
+        radial-gradient(520px 340px at -80px 32%, rgba(120, 50, 20, 0.12), transparent 60%);
+      will-change: opacity;
+    }
+    .boot.is-revealing { opacity: 0; pointer-events: none; }
+    .boot .boot-stage {
+      position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%);
+      z-index: 2; width: min(320px, 86vw);
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+      text-align: center;
+    }
+    .boot .boot-cssbox { position: relative; width: 150px; height: 150px; }
+    .boot .boot-cssbox i { position: absolute; display: block; }
+    .boot .boot-cssbox .b-body {
+      left: 50%; bottom: 24px; transform: translateX(-50%);
+      width: 106px; height: 74px; border: 2px solid #c2410c;
+      border-radius: 6px 6px 18px 18px; background: #fffdfa;
+      box-shadow: 0 10px 24px rgba(90, 20, 10, 0.14);
+    }
+    .boot .boot-cssbox .b-body::after {
+      content: ""; position: absolute; left: 12%; right: 12%; top: 52%;
+      height: 1px; background: #f0d3b2;
+    }
+    .boot .boot-cssbox .b-lid {
+      left: 50%; top: 36px; transform: translateX(-50%);
+      width: 112px; height: 24px; border-radius: 16px 16px 6px 6px;
+      background: linear-gradient(#f76707, #e8590c);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), 0 3px 0 #c2410c;
+    }
+    .boot .boot-cssbox .b-knob {
+      left: 50%; top: 29px; transform: translateX(-50%);
+      width: 14px; height: 10px; border: 2px solid #c2410c;
+      border-radius: 50%; background: #ffd9b0;
+    }
+    .boot .boot-brand {
+      font-family: "Kaiti SC", "STKaiti", "KaiTi", "FangSong", serif;
+      font-size: clamp(34px, 10.5vw, 40px); font-weight: 700; line-height: 1;
+      letter-spacing: 2px; white-space: nowrap; color: #2b1a10;
+    }
+    .boot .boot-brand .accent { color: #c2410c; }
+    .boot .boot-status {
+      min-height: 20px; font-size: 13px; color: #7a5c46; text-align: center;
+    }
+    .boot .boot-mist {
+      position: absolute; inset: -30%; z-index: 4; pointer-events: none;
+      opacity: 0; transform: scale(0.2); will-change: transform, opacity;
+    }
+    @media (prefers-reduced-motion: reduce) { .boot { transition: none; } }
+  </style>
+  <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
   <link rel="stylesheet" href="styles.css?v=20261113-wheel" />
 </head>
-<body>
-  <div class="app">
+<body class="is-booting">
+  <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
+  <div id="bootScreen" class="boot is-static" role="status" aria-live="polite" aria-label="吃嘛正在加载">
+    <div class="boot-stage">
+      <div class="boot-cssbox" aria-hidden="true"><i class="b-lid"></i><i class="b-knob"></i><i class="b-body"></i></div>
+      <div class="boot-brand" id="bootBrand">吃<span class="accent">嘛</span>？</div>
+      <p class="boot-status" id="bootStatus">正在备菜…</p>
+    </div>
+    <div class="boot-mist" id="bootMist" aria-hidden="true"></div>
+  </div>
+
+  <div class="app" aria-busy="true">
     <!-- 页头 -->
     <header class="top reveal" style="--d:0">
       <div class="logo">
@@ -118,7 +189,7 @@
     <!-- 页脚 -->
     <footer class="foot reveal" style="--d:5">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261113-wheel</span></span>
+      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261201-boot</span></span>
     </footer>
   </div>
 
@@ -263,25 +334,27 @@
   <script src="data/ingredients.js?v=20261113-wheel" defer></script>
   <script src="ai.js?v=20261117-shot" defer></script>
   <script src="api.js?v=20261113-wheel" defer></script>
-  <script src="app.js?v=20261117-shot" defer></script>
+  <script src="app.js?v=20261201-boot" defer></script>
+  <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261201-boot" />
+  <script src="assets/boot/boot.js?v=20261201-boot"></script>
 
   <!-- 排障：资源没加载全时（样式/数据），用内联样式给一句人话，不依赖 styles.css -->
   <script>
     window.addEventListener("load", function () {
       setTimeout(function () {
+        // 样式可能被内联进离线单文件，不能再用 styles.css 的 href 判断；
+        // .app 的 max-width 来自 styles.css，能同时覆盖线上与 file://。
         var cssOK = false;
         try {
-          for (var i = 0; i < document.styleSheets.length; i++) {
-            var s = document.styleSheets[i];
-            if ((s.href || "").indexOf("styles.css") > -1 && s.cssRules && s.cssRules.length) { cssOK = true; break; }
-          }
+          var appEl = document.querySelector(".app");
+          cssOK = !!appEl && getComputedStyle(appEl).maxWidth === "430px";
         } catch (e) { cssOK = true; }
         var dataOK = !!(window.DB_REAL || window.DB);
         if (cssOK && dataOK) return;
         var msg = !cssOK && !dataOK
-          ? "页面样式和菜品数据都没加载成功。请确认地址栏是 https://chima-4qg.pages.dev（不是本地保存的 index.html），网络通畅后刷新。"
+          ? "页面样式和菜品数据都没加载成功。请刷新；本地单文件请确认文件完整。"
           : !cssOK
-            ? "样式没加载成功。请确认地址栏是 https://chima-4qg.pages.dev，然后刷新。"
+            ? "样式没加载成功。请刷新；本地单文件请确认文件完整。"
             : "菜品数据（2MB）没加载完，网络不稳，再刷新一次。";
         var bar = document.createElement("div");
         bar.setAttribute("style", "position:fixed;left:0;right:0;top:0;z-index:99999;padding:12px 16px;background:#b91c1c;color:#fff;font:14px/1.7 -apple-system,sans-serif;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.2)");

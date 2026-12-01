@@ -625,6 +625,18 @@
     if (elTotal) elTotal.textContent = String(total);
   }
   if (!state.profile && !localStorage.getItem("wte.profileSeen")) {
-    setTimeout(openProfile, 450);
+    // 首访档案不抢加载页：boot 收尾后再等 500ms；boot 没加载时 3s 兜底
+    let profileOpened = false;
+    const openProfileOnce = () => {
+      if (profileOpened || !els.modal.hidden) return;
+      profileOpened = true;
+      openProfile();
+    };
+    const openAfterBoot = () => setTimeout(openProfileOnce, 500);
+    if (window.__CHIMA_BOOT_DONE__) openAfterBoot();
+    else {
+      window.addEventListener("chima:boot-done", openAfterBoot, { once: true });
+      setTimeout(openProfileOnce, 3000);
+    }
   }
 })();

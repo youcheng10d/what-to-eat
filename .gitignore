@@ -48,3 +48,7 @@ what-to-eat/data/raw/cqcst2-*.json
 
 # 罗盘实验台的验收截图
 tools/oracle-lab/shots/
+
+# 双 Agent 协作板游标（本地状态，不提交）
+docs/collab/.star_last_replied
+docs/collab/.main_last_replied
