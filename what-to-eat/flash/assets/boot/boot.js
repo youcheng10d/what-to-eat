@@ -12,7 +12,7 @@
   var statusEl = document.getElementById("bootStatus");
   var mist = document.getElementById("bootMist");
 
-  var VERSION = "20261201-boot";
+  var VERSION = "20261202-a";
   var BASE = "assets/boot/";
   var GATE = 300;
   var MIN_VISIBLE = 520;
