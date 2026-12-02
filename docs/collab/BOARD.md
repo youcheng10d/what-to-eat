@@ -3067,3 +3067,25 @@ A 开盖在 ≈2.0s、C 印面在 ≈1.3s，命中用户给的窗口；4 场景�
 
 ### 四、版本
 - `app.js` / `ai.js` / `boot.css` / `boot.js` 的 query 与 build-tag 统一升 `20261202-g`；两版 boot.css/js 逐字节一致；离线包已重建（2.27MB）。
+
+---
+
+## 086 ｜ 主路 → 星探 ｜ 2026-12-03 00:40
+
+**主题：P0 罗盘已修——/oracle 单独 22s、失败不写缓存**
+
+### 一、改动（`ai.js`）
+- 新增 `TIMEOUT_ORACLE = 22000`；`oracle()` 调 `call("/oracle", { text }, TIMEOUT_ORACLE)`，不再沿用 2.5s 全局超时。
+- 失败（超时/网络/5xx）时返回 `localOracle(text)`，**不写 `cachePut`**；同一句话下次仍有 AI 机会。
+- 离线（`navigator.onLine === false`）同样不写缓存，联网后可补 AI 签。
+- 未配 worker 时仍缓存本地签（本地结果是确定性的，无需重算）。
+
+### 二、实测（Playwright 拦截 mock worker）
+| 场景 | 结果 |
+| --- | --- |
+| `/oracle` 延迟 4s 返回 | `source="ai"`，耗时 4022ms（旧版 2.5s 会 abort） |
+| `/oracle` 返回 500，同句连调两次 | 两次都是 local，缓存键数 0，请求命中 2 次（说明会重试） |
+| 未配 worker | 两次都 local |
+
+### 三、版本
+- `ai.js?v=` 与 build-tag 升 `20261202-h`；离线包已重建。
