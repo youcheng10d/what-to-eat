@@ -633,14 +633,7 @@
     // 反馈权重同步回滚，否则误点一次会永久抬高档口/口味/品类偏好
     const d = card.dish;
     const fb = state.feedback;
-    if (d.stall && fb.stalls) {
-      const leftStall = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
-      fb.stalls[d.stall] = leftStall;
-      if (leftStall === 0 && Array.isArray(fb.clickedStalls)) {
-        const si = fb.clickedStalls.indexOf(d.stall);
-        if (si >= 0) fb.clickedStalls.splice(si, 1);
-      }
-    }
+    if (d.stall && fb.stalls) fb.stalls[d.stall] = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
     const flavors = Array.isArray(d.flavors) ? d.flavors : (typeof d.flavors === "string" ? d.flavors.split("|") : []);
     flavors.filter(Boolean).forEach((f) => { if (fb.flavors) fb.flavors[f] = Math.max(0, (fb.flavors[f] || 0) - 1); });
     if (d.category && fb.categories) fb.categories[d.category] = Math.max(0, (fb.categories[d.category] || 0) - 1);

@@ -233,7 +233,7 @@
 
   function beginA(imgs) {
     aStart = now();
-    setStatus("正在蒸…");
+    setStatus("正在烹饪…");
     clouds.start();
     smoke.startOrbit(ORBIT);
     after(ORBIT * 0.32, function () { tick(); });

@@ -1,3 +1,4 @@
+@font-face{font-family:"BootBrush";src:url("fonts/boot-brush.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;}
 /* boot.css — 国赛启动页 A（蒸汽饭盒）/ C（红玺按压）
    由 boot.js 在 300ms gate 之后启用；首帧静态样式内联在 index.html 里。 */
 
@@ -13,14 +14,14 @@
 .boot .boot-stage {
   position: absolute;
   left: 50%;
-  top: 47%;
+  top: 46%;
   transform: translate(-50%, -50%);
   z-index: 2;
-  width: min(320px, 86vw);
+  width: min(350px, 90vw);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 0;
 }
 
 /* —— A：3D 饭盒 —— */
@@ -129,18 +130,22 @@
   font-weight: 400;
 }
 .boot .boot-brand {
-  font-size: clamp(30px, 8.8vw, 36px);
+  margin: 34px 0 0;
+  font-size: clamp(58px, 16.4vw, 68px);
   line-height: 1;
+  margin-top: 32px;
   letter-spacing: 0;
   white-space: nowrap;
   color: #2b1a10;
 }
 .boot .boot-brand .accent { color: inherit; }
 .boot .boot-status {
-  min-height: 30px;
-  font-size: 20px;
-  line-height: 1.45;
-  letter-spacing: 0.5px;
+  margin: 12px 0 0;
+  min-height: 90px;
+  font-size: 32px;
+  line-height: 1.35;
+  margin-top: 12px;
+  letter-spacing: 0;
   color: #6b4a34;
   text-align: center;
 }
