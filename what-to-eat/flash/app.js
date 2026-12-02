@@ -152,13 +152,35 @@
       </div>`).join("");
   }
 
-  // —— 初始化：日期问候 + 偏好草稿回填 ——
+  // —— 每日格言：按餐次分主题，同一天同一餐固定 ——
+  const QUOTES = {
+    breakfast: [
+      "人间有味是清欢", "朝饮木兰之坠露", "一箪食，一瓢饮", "蓼茸蒿笋试春盘",
+      "一粥一饭，当思来处不易", "一日之计在于晨", "食不厌精，脍不厌细", "莫道君行早，更有早行人"
+    ],
+    lunch: [
+      "谁知盘中餐，粒粒皆辛苦", "锄禾日当午，汗滴禾下土", "日啖荔枝三百颗", "故人具鸡黍，邀我至田家",
+      "莫笑农家腊酒浑", "长江绕郭知鱼美", "开轩面场圃，把酒话桑麻", "民以食为天"
+    ],
+    dinner: [
+      "晚来天欲雪，能饮一杯无", "绿蚁新醅酒，红泥小火炉", "东篱把酒黄昏后", "采菊东篱下，悠然见南山",
+      "一壶浊酒喜相逢", "晚食以当肉，安步以当车", "家家扶得醉人归", "一觞一咏，亦足以畅叙幽情"
+    ],
+    night: [
+      "浮生若梦，为欢几何", "举杯邀明月，对影成三人", "花间一壶酒，独酌无相亲", "对酒当歌，人生几何",
+      "明月几时有，把酒问青天", "何当共剪西窗烛", "小楼一夜听春雨", "醉后不知天在水"
+    ]
+  };
+  function mealKeyOf(h) { return h < 10 ? "breakfast" : h < 14 ? "lunch" : h < 21 ? "dinner" : "night"; }
+  function dayNumber(d) { return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5); }
+
+  // —— 初始化：日期格言 + 偏好草稿回填 ——
   function initHeader() {
     const now = new Date();
     const week = "日一二三四五六"[now.getDay()];
-    const h = now.getHours();
-    const greet = h < 10 ? "早餐想好吃什么了吗？" : h < 14 ? "午餐时间到，补满能量！" : h < 21 ? "晚餐时间到，犒劳自己！" : "夜宵雷达已启动";
-    els.date.textContent = `${now.getMonth() + 1}月${now.getDate()}日 星期${week} · ${greet}`;
+    const list = QUOTES[mealKeyOf(now.getHours())];
+    const quote = list[dayNumber(now) % list.length];
+    els.date.textContent = `${now.getMonth() + 1}月${now.getDate()}日 星期${week} · ${quote}`;
   }
   function initDraft() {
     els.pref.value = localStorage.getItem("wte.pref") || "";
@@ -462,7 +484,14 @@
     // 反馈权重同步回滚，否则误点一次会永久抬高档口/口味/品类偏好
     const d = card.dish;
     const fb = state.feedback;
-    if (d.stall && fb.stalls) fb.stalls[d.stall] = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
+    if (d.stall && fb.stalls) {
+      const leftStall = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
+      fb.stalls[d.stall] = leftStall;
+      if (leftStall === 0 && Array.isArray(fb.clickedStalls)) {
+        const si = fb.clickedStalls.indexOf(d.stall);
+        if (si >= 0) fb.clickedStalls.splice(si, 1);
+      }
+    }
     const flavors = Array.isArray(d.flavors) ? d.flavors : (typeof d.flavors === "string" ? d.flavors.split("|") : []);
     flavors.filter(Boolean).forEach((f) => { if (fb.flavors) fb.flavors[f] = Math.max(0, (fb.flavors[f] || 0) - 1); });
     if (d.category && fb.categories) fb.categories[d.category] = Math.max(0, (fb.categories[d.category] || 0) - 1);
