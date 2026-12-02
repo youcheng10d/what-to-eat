@@ -16,7 +16,6 @@ let html = fs.readFileSync(path.join(SRC, "index.html"), "utf8");
 // 启动页图片：Web 版走 assets/boot/ 相对路径；离线单文件必须 base64 内联，
 // 否则 file:// 打开会丢图。boot.js 通过 window.__BOOT_ASSET_MAP__ 取图。
 const BOOT_FILES = [
-  "bg-paper.webp",
   "lunchbox.webp",
   "lunchbox-open.webp",
   "lunchbox-lid.webp",

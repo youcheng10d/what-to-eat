@@ -71,17 +71,7 @@
     return MAP[name] || (BASE + name + "?v=" + VERSION);
   }
 
-  // 纸纹背景不阻塞：先保留 CSS 渐变，图片到了再叠上去；快载时不会白下 65KB
-  function applyPaper() {
-    var img = new Image();
-    img.onload = function () {
-      boot.style.backgroundImage =
-        'linear-gradient(rgba(70, 30, 15, 0.16), rgba(70, 30, 15, 0.16)), url("' + img.src + '")';
-      boot.style.backgroundSize = "auto, cover";
-      boot.style.backgroundPosition = "center, center";
-    };
-    img.src = asset("bg-paper.webp");
-  }
+  // 纸纹背景已由 index.html 首帧内联，这里不再重复下载 bg-paper.webp
 
   /* —— CSS 到达后再插 A/C DOM，避免无样式闪一下 —— */
   function whenCss(cb) {
@@ -147,6 +137,10 @@
   after(8000, function () {
     if (!done && !ready) setStatus("网络有点慢，还在翻菜谱…");
   });
+  // 慢网兜底：3 秒还没等到应用就绪就不再占着开屏（正常快载不会触发）
+  after(3000, function () {
+    if (!done && !ready) reveal(false);
+  });
   after(20000, function () { if (!done) reveal(false); });
 
   function staticReveal() {
@@ -163,7 +157,6 @@
     whenCss(function (cssOK) {
       if (done) return;
       if (!cssOK) { staticReveal(); return; } // 仅 CSS 加载失败才回退静态
-      applyPaper();
       if (reduced) {
         variant = "c";
         startC(true);

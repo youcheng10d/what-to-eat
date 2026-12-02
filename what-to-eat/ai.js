@@ -81,6 +81,11 @@
   function compute(items) {
     const rows = [];
     const missing = [];
+    // ingredients.js 没加载成功时不要抛错：把原料全部记为缺失，返回零热量卡片
+    if (!window.FOOD || typeof window.FOOD.match !== "function") {
+      (items || []).forEach((it) => { if (it && it.name) missing.push(it.name); });
+      return { rows: [], total: 0, protein: 0, fat: 0, carb: 0, missing };
+    }
     (items || []).forEach((it) => {
       const grams = Math.max(0, Math.round(Number(it.g) || 0));
       if (!grams) return;

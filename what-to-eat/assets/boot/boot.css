@@ -1,5 +1,4 @@
-@font-face{font-family:"BootBrush";src:url("fonts/boot-brush.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;}
-/* boot.css — 国赛启动页 A（蒸汽饭盒）/ C（红玺按压）
+﻿/* boot.css — 国赛启动页 A（蒸汽饭盒）/ C（红玺按压）
    由 boot.js 在 300ms gate 之后启用；首帧静态样式内联在 index.html 里。 */
 
 .boot {
@@ -146,6 +145,7 @@
   letter-spacing: 0;
   color: #6b4a34;
   text-align: center;
+  text-wrap: balance;
 }
 
 /* —— C：3D 玉玺 + 2D 印面 —— */

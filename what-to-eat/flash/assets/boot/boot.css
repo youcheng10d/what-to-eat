@@ -1,5 +1,4 @@
-@font-face{font-family:"BootBrush";src:url("fonts/boot-brush.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;}
-/* boot.css — 国赛启动页 A（蒸汽饭盒）/ C（红玺按压）
+﻿/* boot.css — 国赛启动页 A（蒸汽饭盒）/ C（红玺按压）
    由 boot.js 在 300ms gate 之后启用；首帧静态样式内联在 index.html 里。 */
 
 .boot {
@@ -123,14 +122,13 @@
 .boot .lunchbox.is-rattle-hard { animation: bootRattleHard 260ms ease-in-out infinite; }
 .boot .lunchbox.is-rattle-hard .lid-3d { animation: bootLidRattle 160ms ease-in-out infinite; }
 
-/* —— 品牌与状态（毛笔子集 @font-face 内联在 index.html 首帧样式里） —— */
+/* —— 品牌与状态（等待用户提供自制字体；未提供前回退系统楷体） —— */
 .boot .boot-brand,
 .boot .boot-status {
   font-family: "BootBrush", "Kaiti SC", "STKaiti", "KaiTi", "FangSong", serif;
   font-weight: 400;
 }
 .boot .boot-brand {
-  margin: 34px 0 0;
   font-size: clamp(58px, 16.4vw, 68px);
   line-height: 1;
   margin-top: 32px;
@@ -140,7 +138,6 @@
 }
 .boot .boot-brand .accent { color: inherit; }
 .boot .boot-status {
-  margin: 12px 0 0;
   min-height: 90px;
   font-size: 32px;
   line-height: 1.35;
@@ -148,6 +145,7 @@
   letter-spacing: 0;
   color: #6b4a34;
   text-align: center;
+  text-wrap: balance;
 }
 
 /* —— C：3D 玉玺 + 2D 印面 —— */
