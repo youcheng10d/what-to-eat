@@ -143,7 +143,7 @@
       <div class="fav-item" data-fav-id="${f.id}">
         <div class="fav-info">
           <div class="fav-name">${f.name}</div>
-          <div class="fav-meta">¥${f.price || "?"} · ${f.stall || f.category || ""}</div>
+          <div class="fav-meta">¥${f.price || "?"} · ${f.stall ? stallLine(f) : (f.category || "")}</div>
         </div>
         <div class="fav-actions">
           <button class="ghost-btn compact" data-action="fav-rec" data-id="${f.id}" title="用这道菜名找相似的">找类似的</button>
@@ -359,7 +359,7 @@
           <div class="stat">${icon("wallet")}<b class="price">¥${d.price}</b><small>元</small></div>
           <div class="stat">${icon("flame")}<b>${d.cal}</b><small>kcal</small></div>
         </div>
-        ${d.stall ? `<div class="dish-stall">${icon("pin", 14)}<span>${d.stall}${d.canteen ? ` · ${d.canteen}` : ""}</span></div>` : ""}
+        ${d.stall ? `<div class="dish-stall">${icon("pin", 14)}<span>${stallLine(d)}</span></div>` : ""}
         ${relaxed ? `<p class="relaxed-note">${relaxedNote}</p>` : ""}
         <div class="reason">
           <span class="reason-label">${icon("sparkles", 15)}推荐理由</span>
@@ -426,6 +426,15 @@
         <p class="empty-hint">再点一次按钮试试</p>
         <button class="ghost-btn" id="reroll">再试一次</button>
       </div>`;
+  }
+
+  // 档口楼层：stallMeta 里已有，结果卡与收藏共用
+  function stallLine(d) {
+    const meta = window.DB_REAL && window.DB_REAL.stallMeta;
+    const m = meta && d.stall ? meta[d.stall] : null;
+    const canteen = d.canteen || (m && m.canteen) || "";
+    const fl = m && m.floor ? m.floor : "";
+    return `${d.stall || ""}${canteen ? " · " + canteen : ""}${fl ? " " + fl : ""}`;
   }
 
   // pickTimers: { [idx]: timeoutId } —— 每张卡独立的撤销倒计时

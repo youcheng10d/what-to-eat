@@ -200,7 +200,7 @@
       <div class="fav-item" data-fav-id="${f.id}">
         <div class="fav-info">
           <div class="fav-name">${f.name}</div>
-          <div class="fav-meta">¥${f.price || "?"} · ${f.stall || f.category || ""}</div>
+          <div class="fav-meta">¥${f.price || "?"} · ${f.stall ? stallLine(f) : (f.category || "")}</div>
         </div>
         <div class="fav-actions">
           <button class="ghost-btn compact" data-action="fav-rec" data-id="${f.id}" title="用这道菜名找相似的">找类似的</button>
@@ -488,7 +488,7 @@
           ${icon("sparkles", 15)}<span>看算式</span><em>模型只估克数</em>
         </button>
         <div class="nutri-body" data-nutri-body="${idx}" hidden></div>
-        ${d.stall ? `<div class="dish-stall">${icon("pin", 14)}<span>${d.stall}${d.canteen ? ` · ${d.canteen}` : ""}</span></div>` : ""}
+        ${d.stall ? `<div class="dish-stall">${icon("pin", 14)}<span>${stallLine(d)}</span></div>` : ""}
         ${relaxed ? `<p class="relaxed-note">${relaxedNote}</p>` : ""}
         <div class="reason">
           <span class="reason-label">${icon("sparkles", 15)}推荐理由</span>
@@ -578,6 +578,14 @@
   }
 
   // pickTimers: { [idx]: timeoutId } —— 每张卡独立的撤销倒计时
+  // 档口楼层：stallMeta 里已有，卡片、收藏与罗盘共用
+  function stallLine(d) {
+    const meta = window.DB_REAL && window.DB_REAL.stallMeta;
+    const m = meta && d.stall ? meta[d.stall] : null;
+    const canteen = d.canteen || (m && m.canteen) || "";
+    const fl = m && m.floor ? m.floor : "";
+    return `${d.stall || ""}${canteen ? " · " + canteen : ""}${fl ? " " + fl : ""}`;
+  }
   const pickTimers = {};
 
   function recordPick(idx) {
@@ -1260,14 +1268,15 @@
     (c.tags || []).forEach((t) => bits.push(t));
     (c.avoid || []).forEach((a) => bits.push("避开" + a));
     const isAI = String(r.source).indexOf("ai") === 0;
+    const srcBadge = `<em class="oracle-src${isAI ? " is-ai" : ""}">${isAI ? "AI 解签" : "本地签文"}</em>`;
     els.oracleResult.innerHTML = `
       <div class="oracle-card">
         <p class="oracle-sign">「${r.sign}」</p>
         ${r.why ? `<p class="oracle-why">${r.why}</p>` : ""}
         <div class="oracle-dish">
-          <span class="oracle-kicker">落到这道</span>
+          <span class="oracle-kicker">落到这道${srcBadge}</span>
           <h3>${dish.name}</h3>
-          <p>¥${dish.price}${dish.pricing === "weight" ? "（称重估）" : ""} · ${window.AI && window.AI.calOf ? window.AI.calOf(dish) : dish.cal} kcal · ${dish.stall || dish.category}</p>
+          <p>¥${dish.price}${dish.pricing === "weight" ? "（称重估）" : ""} · ${window.AI && window.AI.calOf ? window.AI.calOf(dish) : dish.cal} kcal · ${dish.stall ? stallLine(dish) : dish.category}</p>
         </div>
         <p class="oracle-trace">条件：${bits.length ? bits.join(" / ") : "不加限制"}</p>
         <div class="oracle-basis">
