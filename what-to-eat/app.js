@@ -492,6 +492,8 @@
 
   function renderResult(data) {
     stopSlot();
+    // 换一组就作废旧卡的撤销倒计时，否则旧定时器会按 idx 锁到新卡
+    Object.keys(pickTimers).forEach((k) => { clearTimeout(pickTimers[k]); delete pickTimers[k]; });
     const cards = data.cards || [];
     const multi = cards.length > 1;
     const conflicts = data.conflicts || [];
@@ -606,6 +608,14 @@
     const left = Math.max(0, (state.dishCount[card.dish.id] || 0) - 1);
     state.dishCount[card.dish.id] = left;
     saveJSON("wte.dishCount", state.dishCount);
+    // 反馈权重同步回滚，否则误点一次会永久抬高档口/口味/品类偏好
+    const d = card.dish;
+    const fb = state.feedback;
+    if (d.stall && fb.stalls) fb.stalls[d.stall] = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
+    const flavors = Array.isArray(d.flavors) ? d.flavors : (typeof d.flavors === "string" ? d.flavors.split("|") : []);
+    flavors.filter(Boolean).forEach((f) => { if (fb.flavors) fb.flavors[f] = Math.max(0, (fb.flavors[f] || 0) - 1); });
+    if (d.category && fb.categories) fb.categories[d.category] = Math.max(0, (fb.categories[d.category] || 0) - 1);
+    saveJSON("wte.feedback", fb);
     // 取消 5 秒倒计时
     if (pickTimers[idx]) { clearTimeout(pickTimers[idx]); delete pickTimers[idx]; }
     // 恢复按钮
@@ -1540,7 +1550,7 @@
   }
 
   els.oracleGo.addEventListener("click", spin);
-  els.oracleText.addEventListener("keydown", (e) => { if (e.key === "Enter") spin(); });
+  els.oracleText.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) spin(); });
   $$(".chip[data-oracle]").forEach((chip) =>
     chip.addEventListener("click", () => {
       els.oracleText.value = chip.dataset.oracle;

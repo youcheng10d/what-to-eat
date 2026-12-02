@@ -223,7 +223,7 @@
     <!-- 页脚 -->
     <footer class="foot reveal" style="--d:5">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261202-b</span></span>
+      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261202-c</span></span>
     </footer>
   </div>
 
@@ -368,7 +368,7 @@
   <script src="data/ingredients.js?v=20261113-wheel" defer></script>
   <script src="ai.js?v=20261117-shot" defer></script>
   <script src="api.js?v=20261113-wheel" defer></script>
-  <script src="app.js?v=20261202-b" defer></script>
+  <script src="app.js?v=20261202-c" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-b" />
   <script src="assets/boot/boot.js?v=20261202-b"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->
@@ -397,7 +397,7 @@
           var appEl = document.querySelector(".app");
           cssOK = !!appEl && getComputedStyle(appEl).maxWidth === "430px";
         } catch (e) { cssOK = true; }
-        var dataOK = !!(window.DB_REAL || window.DB);
+        var dataOK = !!window.DB_REAL;
         if (cssOK && dataOK) return;
         var msg = !cssOK && !dataOK
           ? "页面样式和菜品数据都没加载成功。请刷新；本地单文件请确认文件完整。"

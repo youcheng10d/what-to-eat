@@ -363,6 +363,8 @@
 
   function renderResult(data) {
     stopSlot();
+    // 换一组就作废旧卡的撤销倒计时，否则旧定时器会按 idx 锁到新卡
+    Object.keys(pickTimers).forEach((k) => { clearTimeout(pickTimers[k]); delete pickTimers[k]; });
     const cards = data.cards || [];
     const multi = cards.length > 1;
     const conflicts = data.conflicts || [];
@@ -457,6 +459,14 @@
     const left = Math.max(0, (state.dishCount[card.dish.id] || 0) - 1);
     state.dishCount[card.dish.id] = left;
     saveJSON("wte.dishCount", state.dishCount);
+    // 反馈权重同步回滚，否则误点一次会永久抬高档口/口味/品类偏好
+    const d = card.dish;
+    const fb = state.feedback;
+    if (d.stall && fb.stalls) fb.stalls[d.stall] = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
+    const flavors = Array.isArray(d.flavors) ? d.flavors : (typeof d.flavors === "string" ? d.flavors.split("|") : []);
+    flavors.filter(Boolean).forEach((f) => { if (fb.flavors) fb.flavors[f] = Math.max(0, (fb.flavors[f] || 0) - 1); });
+    if (d.category && fb.categories) fb.categories[d.category] = Math.max(0, (fb.categories[d.category] || 0) - 1);
+    saveJSON("wte.feedback", fb);
     // 取消 5 秒倒计时
     if (pickTimers[idx]) { clearTimeout(pickTimers[idx]); delete pickTimers[idx]; }
     // 恢复按钮
@@ -618,11 +628,10 @@
   checkDayReset();
   updateFavFab();
   updateProfileUI();
-  // 页脚菜品数跟着数据走，避免每次重采后手改 HTML 忘记同步
-  {
-    const total = (window.DB_REAL && window.DB_REAL.dishes ? window.DB_REAL.dishes : window.DB.dishes).length;
+  // 页脚菜品数只跟真实数据走；data.js 没加载成功时保留 HTML 静态值，不退回 mock 的 50 道
+  if (window.DB_REAL && window.DB_REAL.dishes) {
     const elTotal = $("#dishTotal");
-    if (elTotal) elTotal.textContent = String(total);
+    if (elTotal) elTotal.textContent = String(window.DB_REAL.dishes.length);
   }
   if (!state.profile && !localStorage.getItem("wte.profileSeen")) {
     // 首访档案不抢加载页：boot 收尾后再等 500ms；boot 没加载时 3s 兜底
