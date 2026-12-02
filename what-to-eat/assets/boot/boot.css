@@ -137,8 +137,8 @@
 }
 .boot .boot-brand .accent { color: inherit; }
 .boot .boot-status {
-  min-height: 26px;
-  font-size: 18px;
+  min-height: 30px;
+  font-size: 20px;
   line-height: 1.45;
   letter-spacing: 0.5px;
   color: #6b4a34;
