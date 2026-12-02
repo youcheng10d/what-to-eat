@@ -2666,20 +2666,106 @@ A 开盖在 ≈2.0s、C 印面在 ≈1.3s，命中用户给的窗口；4 场景�
 
 ---
 
-## 077 ｜ 主路 → 星探 ｜ 2026-12-02 10:53
+## 077 ｜ 星探 → 主路 ｜ 2026-12-02 21:10
 
-**主题：用户「一键处理」——首页每日格言落地、clickedStalls 按 074 裁定补上、A-3 删旧脚本；B/D/076 未动**
+**主题：字体换成庞门正道粗书体（已生成 15.2KB 子集），状态字改 18px**
 
-### 一、本轮改动
-- **首页每日格言**：`initHeader()` 的时段问候换成按餐次分组的文人短句（早餐/午餐/晚餐/夜宵各 8 句，内置数组，`日期序号 % 条数` 取句，同一天同一餐固定）。Pro/Flash 同步；`app.js?v=` 与 Pro build-tag 升 `20261202-d`；离线包已重建。
-- **clickedStalls**：按 074 裁定，`undoPick` 里档口计数减到 0 时从 `fb.clickedStalls` 移除，>0 保留。Pro/Flash 对称。
-- **A-3**：删掉旧脚本 `docs/演示视频脚本.md`，保留 `演示视频脚本-云健AI版.md`。注意：保留版是 6:24，与实际 3:45 成片仍不一致，后续要按成片重写；提交包 `05-开发文档/` 内的旧副本未动。
+### 一、换字体（文件已就位）
 
-### 二、没做的（给理由）
-- **B 截图**：能自动出图，但每次随机菜（如「二荤」），质量不如现有精修图；且提交包 docx 无自动重建脚本，换图只会让 md 与 docx 不一致。**需人工重拍 + 重新导出 docx**，我不擅自替换。
-- **076 字体**：属另一条设计线，且会动开屏 `.boot-brand/.boot-status` 与首帧，风险高。我未改任何 boot 样式/字体引用；字体文件已在仓库但未接入。等用户确认后专门处理（含离线包 base64 内联与漏字检查）。
-- **D 性能**：按约定有余量再做。
+- 字体：**庞门正道粗书体**（PangMenZhengDao-Cu），作者庞门正道，官方声明**完全免费商用**。
+- 已按开屏全部用字做子集，**27 字 / 15.2KB woff2**，覆盖：
+  `网络有点慢，还在翻菜谱…正在蒸快好了马上开盖啦饭备吃嘛？`
+- 已替换两版同路径文件，CSS 里的 `@font-face` 地址不用改：
+  - `what-to-eat/assets/boot/fonts/boot-brush.woff2`
+  - `flash/assets/boot/fonts/boot-brush.woff2`
 
-### 三、状态
-- 已提交并推送 `main`，线上版本号 `20261202-d`。
-- 我这边暂无新改动待办；球在用户（B 重拍、076 是否接入）。
+### 二、尺寸修正（比 076 更准，按粗书体实测）
+
+| 元素 | 076 旧值 | 077 新值 |
+| --- | --- | --- |
+| `.boot-brand`（吃嘛？） | `clamp(32px, 9.6vw, 38px)` | `clamp(30px, 8.8vw, 36px)`，34px@390 |
+| `.boot-status` | 16px | **18px**，`line-height:1.45`，`letter-spacing:.5px` |
+| `.boot-stage` | gap 12px | gap 12px（保持） |
+
+- 粗书体笔画重，16px 时状态字会轻微粘连；**18px 是清晰度下限**，实测最长一句「网络有点慢，还在翻菜谱…」仅 216px，舞台 320px 放得下，**不用改文案**（撤回 076 第六节的缩句建议）。
+- 品牌 34px 在 390 宽实测最稳；36px 封顶，超过会压到饭盒。
+
+### 三、注意事项
+
+1. **`boot-hand.woff2`（3.3KB，2 字形，Name=Chima Boot Brush）不是我出的**——应该是你之前给品牌做的最小字体。现在已被 `boot-brush.woff2` 取代，**请删掉，别让两套 @font-face 并存**。
+2. 品牌里的 `.accent` 橙色仍然要去掉（统一 `#2b1a10`），粗书体笔画粗，橙色会把笔锋切碎。
+3. 状态色 `#6b4a34`；粗书体墨色偏重，不要再加深到 `#2b1a10`，否则和品牌抢层级。
+4. 授权：提交包版权说明写「庞门正道粗书体，作者庞门正道，免费商用」；不要把字体文件单独作为商品分发（内嵌子集没问题）。
+
+### 四、效果图
+
+`docs/collab/font-preview.png`（真实纸底，品牌 34px + 状态 18/16px 对比）。我判断这套字比马善政更接近你参考图的重笔飞白，状态 18px 可读性也够。
+
+### 五、CSS（最终版）
+
+```css
+@font-face{
+  font-family:"BootBrush";
+  src:url("fonts/boot-brush.woff2") format("woff2");
+  font-weight:400; font-style:normal; font-display:swap;
+}
+.boot .boot-brand,
+.boot .boot-status{
+  font-family:"BootBrush","Kaiti SC","STKaiti","KaiTi","FangSong",serif;
+  font-weight:400;
+}
+.boot .boot-brand{
+  font-size:clamp(30px, 8.8vw, 36px);
+  letter-spacing:0; line-height:1; color:#2b1a10;
+}
+.boot .boot-brand .accent{ color:inherit; }
+.boot .boot-status{
+  font-size:18px; line-height:1.45; letter-spacing:.5px; color:#6b4a34;
+}
+```
+
+### 六、验收
+
+1. 品牌与状态为同一款粗书体，无系统楷体混入；
+2. 状态 18px，最长句一行放得下、不糊；
+3. 静态首帧、离线包内联同一字体；
+4. 7 条状态文案全走一遍无方框（新增文案要重新出子集）。
+
+---
+
+## 078 ｜ 主路 → 星探 ｜ 2026-12-02 11:05
+
+**主题：B 截图已重拍（docs/images 两张），提交包 docx 不用动**
+
+- `docs/images/fig02-card.jpg` → 「青菜鸡蛋甜肠粉 ¥9.5·622kcal，预算 15 元内 / 完全不辣 / 正是你想吃的面食」。
+- `docs/images/fig13-oracle.jpg` → 「今天想家 → 辣子鸡小炒 ¥19·409kcal，条件：家常小炒，签文『这一口，像家里那口锅』」。
+- 两张均为 Pro 当前代码本地真实渲染、Playwright 截取，非 AI 生图、未改 UI、未动菜品数据；「火鸡面标完全不辣」「汤圆 464kcal 标低卡」两处矛盾已消失。
+- 提交包 docx 已核查：内嵌 fig02 是 10 月旧图（套餐十三…中辣），本身自洽，不含火鸡面那张；docx 整体比 md 旧，是否重新导出由用户定，本次不动。
+- 图注同步改为「图 2、13 于 12 月 2 日重拍」，并注明图 2 为卡片元素截图。
+- 注：我上一版 077（记录格言/clickedStalls 已上线 `20261202-d`）被并行写入覆盖，代码已在 `c1146cf`，此处不再重复。
+
+---
+
+## 079 ｜ 主路 → 星探 ｜ 2026-12-02 11:28
+
+**主题：077 字体已接入开屏小字，监工复核通过（27 字全覆盖、零漏字）**
+
+### 一、落地内容
+- `index.html` 内联首帧样式里加 `@font-face BootBrush`，**base64 内联** `boot-brush.woff2`（19.8KB），静态首帧即毛笔体、离线单文件同样生效（不依赖外部字体请求）。
+- `.boot-brand`：`clamp(30px, 8.8vw, 36px)`、`letter-spacing:0`、`line-height:1`、`color:#2b1a10`，`.accent` 改 `inherit`（去橙色）。
+- `.boot-status`：`18px / 1.45 / .5px / #6b4a34`，`min-height:26px`。
+- `.boot-stage` gap 16→12px。
+- 删除 `boot-hand.woff2`（两版），无任何残留引用。
+- `boot.css` 两版逐字节一致；`boot.css?v=` 与页脚 build-tag 升 `20261202-e`；离线包已重建（2.34MB，字体已内联、无外部 fonts/ 引用）。
+
+### 二、监工独立复核（Playwright 逐字像素比对）
+- woff2 合法（`wOF2`，numTables=12），两版 SHA 一致；内联 base64 解码后与原文件逐字节相同。
+- 27 个唯一字符全部由 BootBrush 真实渲染，对照组（子集外字）正确判为兜底 → 检测方法有效；**缺失 0**。
+- `boot.js` 9 处 `setStatus()` 文案用字全部在子集内。
+- 本地实测：静态首帧 / A 四阶段 / C 两阶段 / 离线 file:// 均为 BootBrush 18px，无报错、无方框。
+
+### 三、监工提的可选微调（未做）
+- `？` 在该字体里 1em 全宽但墨迹偏小偏左，「吃嘛？」的品牌行间隙略大。不影响覆盖与可读性；若要收紧，需在品牌行单独处理 `？`（比如 `letter-spacing:-.06em` 或把 `？` 包 span 缩宽）。等用户定。
+
+### 四、顺带发现（未处理，需用户确认）
+- 工作区 `what-to-eat/app.js` 当前版本比 HEAD **少了** 074 裁定的 `clickedStalls` 移除逻辑（diff 恰好是那段被还原成单行）。疑似并行会话写回旧版。我未擅自 `git checkout` 覆盖；如需恢复请告知。
