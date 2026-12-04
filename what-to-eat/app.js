@@ -479,13 +479,13 @@
         </div>
         <div class="dish-stats">
           <div class="stat">${icon("wallet")}<b class="price">¥${d.price}</b><small>${isWeight ? "元·估" : "元"}</small></div>
-          <button type="button" class="stat stat-cal" data-action="nutri" data-idx="${idx}" aria-expanded="false" aria-label="查看热量是怎么算出来的">
+          <button type="button" class="stat stat-cal" data-action="nutri" data-idx="${idx}" aria-expanded="false" aria-label="查看热量计算依据">
             ${icon("flame")}<b class="cal-num">${cal}</b><small>kcal</small>
           </button>
         </div>
         ${isWeight ? `<p class="weight-note">牌面 ${d.unitPrice} 元/${d.unit}，按 400g 估一份；实际以称重结算</p>` : ""}
-        <button type="button" class="nutri-toggle" data-action="nutri" data-idx="${idx}" aria-expanded="false">
-          ${icon("sparkles", 15)}<span>AI 计算热量</span>
+        <button type="button" class="nutri-toggle" data-action="nutri" data-idx="${idx}" aria-expanded="false" aria-label="查看 AI 热量计算依据">
+          ${icon("sparkles", 15)}<span>AI计算热量</span>
         </button>
         <div class="nutri-body" data-nutri-body="${idx}" hidden></div>
         ${d.stall ? `<div class="dish-stall">${icon("pin", 14)}<span>${stallLine(d)}</span></div>` : ""}
