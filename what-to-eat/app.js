@@ -480,12 +480,12 @@
         <div class="dish-stats">
           <div class="stat">${icon("wallet")}<b class="price">¥${d.price}</b><small>${isWeight ? "元·估" : "元"}</small></div>
           <button type="button" class="stat stat-cal" data-action="nutri" data-idx="${idx}" aria-expanded="false" aria-label="查看热量是怎么算出来的">
-            ${icon("flame")}<b class="cal-num">${cal}</b><small>kcal · 算出来的</small>
+            ${icon("flame")}<b class="cal-num">${cal}</b><small>kcal</small>
           </button>
         </div>
         ${isWeight ? `<p class="weight-note">牌面 ${d.unitPrice} 元/${d.unit}，按 400g 估一份；实际以称重结算</p>` : ""}
         <button type="button" class="nutri-toggle" data-action="nutri" data-idx="${idx}" aria-expanded="false">
-          ${icon("sparkles", 15)}<span>看算式</span><em>模型只估克数</em>
+          ${icon("sparkles", 15)}<span>AI 计算热量</span>
         </button>
         <div class="nutri-body" data-nutri-body="${idx}" hidden></div>
         ${d.stall ? `<div class="dish-stall">${icon("pin", 14)}<span>${stallLine(d)}</span></div>` : ""}
