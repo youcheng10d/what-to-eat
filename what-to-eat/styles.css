@@ -664,7 +664,8 @@ body.modal-open { overflow: hidden; }
 .mode-tab:active { transform: scale(0.97); }
 
 /* —— 拍照入口 —— */
-.pref-foot-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pref-foot-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pref-foot-row .ghost-btn.compact { padding-left: 12px; padding-right: 12px; }
 .shot-btn { display: inline-flex; align-items: center; gap: 5px; }
 
 /* —— 营养拆解 —— */

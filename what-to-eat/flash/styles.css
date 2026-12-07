@@ -350,7 +350,8 @@ body {
 
 /* —— v2.0 口味档案 · 三卡模式 —— */
 .pref-foot { margin-top: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.pref-foot-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pref-foot-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pref-foot-row .ghost-btn.compact { padding-left: 12px; padding-right: 12px; }
 .ghost-btn.compact { width: auto; padding: 8px 14px; font-size: 13px; border-radius: 999px; }
 .profile-summary { font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
 
