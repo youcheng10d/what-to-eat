@@ -108,7 +108,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-i" />
+  <link rel="stylesheet" href="styles.css?v=20261207-j" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -186,13 +186,15 @@
       <span id="favCount" class="fav-count" hidden>0</span>
     </button>
 
-    <!-- 收藏面板（点击 fab 展开） -->
-    <section id="favPanel" class="fav-panel" hidden aria-hidden="true">
-      <header class="fav-head">
-        <h3>我的收藏</h3>
-        <button type="button" class="ghost-btn compact" id="favClose">关闭</button>
-      </header>
-      <div id="favList" class="fav-list"></div>
+    <!-- 收藏面板（点击 fab 展开）：苹果式悬浮窗，可拖动 -->
+    <section id="favPanel" class="fav-panel" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="我的收藏">
+      <div class="fav-sheet" id="favSheet">
+        <header class="fav-head">
+          <h3>我的收藏</h3>
+          <button type="button" class="modal-x" id="favClose" aria-label="关闭">❌</button>
+        </header>
+        <div id="favList" class="fav-list"></div>
+      </div>
     </section>
 
     <!-- 页脚 -->
@@ -211,7 +213,7 @@
           <h2 id="profileTitle">先认识一下你的口味</h2>
           <p>选几项就好，随时可以改；不想选也可以直接跳过。</p>
         </div>
-        <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
+        <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
       </div>
       <div class="modal-body">
         <section class="field">
@@ -274,7 +276,7 @@
             <p>每个按钮长什么样、点了会发生什么。</p>
           </div>
         </div>
-        <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
+        <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
       </div>
       <div class="modal-body">
         <ul class="help-list">
@@ -305,7 +307,7 @@
   <script src="mock.js?v=20261026-2" defer></script>
   <script src="data/data.js?v=20261026-2" defer></script>
   <script src="api.js?v=20261026-2" defer></script>
-  <script src="app.js?v=20261207-f" defer></script>
+  <script src="app.js?v=20261207-j" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->

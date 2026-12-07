@@ -51,6 +51,7 @@
     favFab: $("#favFab"),
     favCount: $("#favCount"),
     favPanel: $("#favPanel"),
+    favSheet: $("#favSheet"),
     favClose: $("#favClose"),
     favList: $("#favList"),
     normalView: $("#normalView"),
@@ -211,10 +212,87 @@
     renderFavoritesPanel();
     els.favPanel.hidden = false;
     els.favPanel.setAttribute("aria-hidden", "false");
+    measureFavSheet();
   }
   function closeFavPanel() {
     els.favPanel.hidden = true;
     els.favPanel.setAttribute("aria-hidden", "true");
+  }
+
+  // —— 收藏悬浮窗：可拖动，轻点「捏一下」，拖动按帧跟随（手机 60Hz） ——
+  const favPos = { x: 0, y: 0, w: 0, h: 0, placed: false };
+  let favDrag = null;
+  let favRaf = 0;
+
+  function clampFav(n, min, max) { return Math.min(max, Math.max(min, n)); }
+  function applyFavPos() {
+    if (!els.favSheet) return;
+    els.favSheet.style.setProperty("--fx", favPos.x + "px");
+    els.favSheet.style.setProperty("--fy", favPos.y + "px");
+  }
+  function scheduleFavPos() {
+    if (favRaf) return;
+    favRaf = requestAnimationFrame(() => {
+      favRaf = 0;
+      applyFavPos();
+    });
+  }
+  function measureFavSheet() {
+    if (!els.favSheet) return;
+    favPos.w = els.favSheet.offsetWidth;
+    favPos.h = els.favSheet.offsetHeight;
+    if (!favPos.placed) {
+      favPos.x = (window.innerWidth - favPos.w) / 2;
+      favPos.y = window.innerHeight * 0.16;
+      favPos.placed = true;
+    }
+    favPos.x = clampFav(favPos.x, 8, Math.max(8, window.innerWidth - favPos.w - 8));
+    favPos.y = clampFav(favPos.y, 8, Math.max(8, window.innerHeight - favPos.h - 12));
+    applyFavPos();
+  }
+  function initFavFloat() {
+    if (!els.favSheet) return;
+    const head = els.favSheet.querySelector(".fav-head");
+    const releasePress = () => els.favSheet.classList.remove("is-pressed");
+    els.favSheet.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      els.favSheet.classList.add("is-pressed");
+    });
+    els.favSheet.addEventListener("pointerup", releasePress);
+    els.favSheet.addEventListener("pointercancel", releasePress);
+    window.addEventListener("pointerup", releasePress);
+    if (!head) return;
+    // 只从标题栏拖动：列表区留给滚动
+    head.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      favDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, bx: favPos.x, by: favPos.y, moved: false };
+      head.setPointerCapture(e.pointerId);
+    });
+    head.addEventListener("pointermove", (e) => {
+      if (!favDrag || e.pointerId !== favDrag.id) return;
+      const dx = e.clientX - favDrag.sx;
+      const dy = e.clientY - favDrag.sy;
+      if (!favDrag.moved) {
+        if (Math.hypot(dx, dy) < 4) return;
+        favDrag.moved = true;
+        els.favSheet.classList.remove("is-pressed");
+        els.favSheet.classList.add("is-dragging");
+      }
+      favPos.x = clampFav(favDrag.bx + dx, 8, Math.max(8, window.innerWidth - favPos.w - 8));
+      favPos.y = clampFav(favDrag.by + dy, 8, Math.max(8, window.innerHeight - favPos.h - 12));
+      scheduleFavPos();
+    });
+    const endDrag = (e) => {
+      if (!favDrag || e.pointerId !== favDrag.id) return;
+      favDrag = null;
+      els.favSheet.classList.remove("is-pressed", "is-dragging");
+    };
+    head.addEventListener("pointerup", endDrag);
+    head.addEventListener("pointercancel", endDrag);
+    window.addEventListener("resize", () => {
+      if (!els.favPanel.hidden) measureFavSheet();
+    });
   }
   function renderFavoritesPanel() {
     const favs = [...state.favorites].sort((a, b) => (b.time || 0) - (a.time || 0));
@@ -230,7 +308,7 @@
         </div>
         <div class="fav-actions">
           <button class="ghost-btn compact" data-action="fav-rec" data-id="${f.id}" title="用这道菜名找相似的">找类似的</button>
-          <button class="ghost-btn compact fav-del" data-action="fav-del" data-id="${f.id}" aria-label="取消收藏">${icon("heart", 14)}</button>
+          <button class="fav-del" data-action="fav-del" data-id="${f.id}" aria-label="取消收藏">${icon("heart", 13)}</button>
         </div>
       </div>`).join("");
   }
@@ -798,6 +876,7 @@
   });
 
   // —— 收藏面板事件 ——
+  initFavFloat();
   els.favFab.addEventListener("click", () => {
     if (els.favPanel.hidden) openFavPanel(); else closeFavPanel();
   });
@@ -998,7 +1077,7 @@
         els.oracleView.classList.remove("is-entering");
         void els.oracleView.offsetWidth;
         els.oracleView.classList.add("is-entering");
-        setTimeout(() => els.oracleText && els.oracleText.focus({ preventScroll: true }), 220);
+        // 进罗盘不自动聚焦输入框：避免手机一进来就弹键盘挡住转盘
       }
     };
     // 硬切会让「入场有动效、切换零过渡」显得割裂；这里做 140ms 淡出淡入，并保留各自滚动位置

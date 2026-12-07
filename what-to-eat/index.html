@@ -106,7 +106,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-i" />
+  <link rel="stylesheet" href="styles.css?v=20261207-j" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -218,19 +218,21 @@
       <span id="favCount" class="fav-count" hidden>0</span>
     </button>
 
-    <!-- 收藏面板（点击 fab 展开） -->
+    <!-- 收藏面板（点击 fab 展开）：苹果式悬浮窗，可拖动 -->
     <section id="favPanel" class="fav-panel" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="我的收藏">
-      <header class="fav-head">
-        <h3>我的收藏</h3>
-        <button type="button" class="ghost-btn compact" id="favClose">关闭</button>
-      </header>
-      <div id="favList" class="fav-list"></div>
+      <div class="fav-sheet" id="favSheet">
+        <header class="fav-head">
+          <h3>我的收藏</h3>
+          <button type="button" class="modal-x" id="favClose" aria-label="关闭">❌</button>
+        </header>
+        <div id="favList" class="fav-list"></div>
+      </div>
     </section>
 
     <!-- 页脚 -->
     <footer class="foot reveal" style="--d:5">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261207-i</span></span>
+      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261207-j</span></span>
     </footer>
   </div>
 
@@ -243,7 +245,7 @@
           <h2 id="profileTitle">先认识一下你的口味</h2>
           <p>选几项就好，随时可以改；不想选也可以直接跳过。</p>
         </div>
-        <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
+        <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
       </div>
       <div class="modal-body">
         <section class="field">
@@ -306,7 +308,7 @@
             <p>每个按钮长什么样、点了会发生什么。</p>
           </div>
         </div>
-        <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
+        <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
       </div>
       <div class="modal-body">
         <ul class="help-list">
@@ -343,7 +345,7 @@
           <h2 id="stateTitle">看看你今天适合吃什么</h2>
           <p>照片只在内存里压缩后上传，不保存、不展示给任何人。</p>
         </div>
-        <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
+        <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
       </div>
       <div class="modal-body">
         <div class="shot-zone" id="shotZone">
@@ -389,7 +391,7 @@
           <h2 id="aiTitle">AI 服务</h2>
           <p>填 Cloudflare Worker 地址，Key 保存在 Worker 里，前端拿不到。</p>
         </div>
-        <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
+        <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
       </div>
       <div class="modal-body">
         <section class="field">
@@ -416,7 +418,7 @@
   <script src="data/ingredients.js?v=20261207-a" defer></script>
   <script src="ai.js?v=20261207-c" defer></script>
   <script src="api.js?v=20261113-wheel" defer></script>
-  <script src="app.js?v=20261207-f" defer></script>
+  <script src="app.js?v=20261207-j" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->
