@@ -45,7 +45,7 @@ const KEY = args.key || process.env.AI_KEY || process.env.SILICONFLOW_API_KEY ||
 const MODEL = args.model || process.env.NUTRITION_MODEL || DEV.NUTRITION_MODEL || 'Qwen/Qwen3.6-35B-A3B';
 const WORKER = args.worker || '';
 const SAMPLES = Math.max(1, Number(args.samples) || 3);
-const CONCURRENCY = Math.max(1, Number(args.concurrency) || 6);
+const CONCURRENCY = Math.max(1, Number(args.concurrency) || 4);
 const LIMIT = Number(args.limit) || 0;
 const OUT = path.resolve(ROOT, args.out || 'what-to-eat/data/nutrition.js');
 const REPORT = path.resolve(ROOT, args.report || 'tools/nutrition-report.json');
@@ -105,7 +105,7 @@ function dishPayload(d) {
 
 async function callOnce(d) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 30000);
+  const timer = setTimeout(() => ctrl.abort(), 45000);
   try {
     if (WORKER) {
       const res = await fetch(WORKER.replace(/\/+$/, '') + '/nutrition', {
@@ -114,7 +114,7 @@ async function callOnce(d) {
         body: JSON.stringify({ dish: dishPayload(d) }),
         signal: ctrl.signal,
       });
-      if (!res.ok) throw new Error('HTTP_' + res.status);
+      if (!res.ok) { const e = new Error('HTTP_' + res.status); e.status = res.status; e.retryAfter = res.headers.get('retry-after'); throw e; }
       const j = await res.json();
       return Array.isArray(j.items) ? j.items : [];
     }
@@ -124,7 +124,10 @@ async function callOnce(d) {
       body: JSON.stringify({
         model: MODEL,
         temperature: 0.4,
+        max_tokens: 400,
         response_format: { type: 'json_object' },
+        // Qwen3 系列默认会输出大段 reasoning，拆解这种结构化小任务关掉思考可把 30s 压到 2s
+        ...(/^Qwen\//i.test(MODEL) ? { enable_thinking: false } : {}),
         messages: [
           { role: 'system', content: SYSTEM },
           { role: 'user', content: JSON.stringify(dishPayload(d)) },
@@ -132,13 +135,31 @@ async function callOnce(d) {
       }),
       signal: ctrl.signal,
     });
-    if (!res.ok) throw new Error('HTTP_' + res.status);
+    if (!res.ok) { const e = new Error('HTTP_' + res.status); e.status = res.status; e.retryAfter = res.headers.get('retry-after'); throw e; }
     const j = await res.json();
     const text = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
     const parsed = JSON.parse(String(text || '{}'));
     return Array.isArray(parsed.items) ? parsed.items : [];
   } finally {
     clearTimeout(timer);
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 429/5xx/网络错误退避重试：限流是批量跑最大的坑
+async function callWithRetry(d) {
+  const max = Number(args.retries) || 5;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await callOnce(d);
+    } catch (e) {
+      const retriable = e.status === 429 || e.status >= 500 || e.name === 'AbortError' || /fetch failed|network/i.test(e.message);
+      if (!retriable || attempt >= max) throw e;
+      const retryAfter = Number(e.retryAfter);
+      const wait = retryAfter > 0 ? retryAfter * 1000 : Math.min(30000, 1500 * Math.pow(2, attempt - 1)) + Math.floor(Math.random() * 800);
+      await sleep(wait);
+    }
   }
 }
 
@@ -204,6 +225,7 @@ console.log(`待处理 ${work.length} 道（已有 ${Object.keys(done).length}�
 
 const result = { ...done };
 const report = [];
+const errors = [];
 let cursor = 0;
 let okCount = 0;
 let failCount = 0;
@@ -213,7 +235,9 @@ async function worker() {
     const d = work[cursor++];
     const samples = [];
     for (let i = 0; i < SAMPLES; i++) {
-      try { samples.push(await callOnce(d)); } catch (e) { /* 单次失败不终止 */ }
+      try { samples.push(await callWithRetry(d)); } catch (e) {
+        if (errors.length < 5) errors.push(`${d.name}: ${e.message}`);
+      }
     }
     const picked = pickConsensus(samples);
     if (!picked) {
@@ -247,5 +271,6 @@ fs.writeFileSync(REPORT, JSON.stringify({
 }, null, 2), 'utf8');
 
 console.log(`完成：新增 ${okCount}，失败 ${failCount}，累计 ${Object.keys(result).length}/${dishes.length}`);
+if (errors.length) console.log('前几条错误：\n  ' + errors.join('\n  '));
 console.log(`输出 ${OUT}`);
 console.log(`报告 ${REPORT}`);

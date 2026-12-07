@@ -257,6 +257,8 @@
     if (!hit || !Array.isArray(hit.items) || !hit.items.length) return null;
     const calc = compute(hit.items);
     if (!calc.rows.length) return null;
+    // 只拆出油/糖/淀粉这类调味料，说明这道菜没拆对（如「核桃肉」被当成肉），交回本地估算
+    if (calc.rows.length === 1 && /^(食用油|辣椒油|白砂糖|淀粉|酱油|醋)$/.test(calc.rows[0].name)) return null;
     return {
       source: "ai-pre",
       items: hit.items,
