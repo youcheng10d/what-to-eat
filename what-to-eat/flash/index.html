@@ -108,7 +108,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261026-2" />
+  <link rel="stylesheet" href="styles.css?v=20261207-c" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -139,7 +139,7 @@
 
     <!-- 偏好输入 -->
     <section class="panel reveal" style="--d:2">
-      <label for="pref">我的饮食偏好 <span class="opt">（可不填，随意聊聊）</span></label>
+      <label for="pref">我的饮食偏好 <span class="opt">（可不填）</span></label>
       <textarea id="pref" rows="2" placeholder="例如：减肥、预算 15 元、不想吃辣…"></textarea>
       <p id="conflictHint" class="conflict-hint" hidden></p>
       <div class="chips" aria-label="快捷偏好">
@@ -171,11 +171,7 @@
 
     <!-- 结果区 -->
     <section id="result" class="reveal" style="--d:4" aria-live="polite">
-      <div class="empty">
-        <svg class="ghost-ic" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8"/><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7"/><path d="m2.1 21.8 6.4-6.3"/><path d="m19 5-7 7"/></svg>
-        <p class="empty-title">选择困难？让我来拍板</p>
-        <p class="empty-hint">写下偏好，或直接点下面的按钮</p>
-      </div>
+      <p class="result-hint">结果会出现在这里</p>
     </section>
 
     <!-- 我的收藏 · 浮动入口 -->
@@ -263,7 +259,7 @@
   <script src="mock.js?v=20261026-2" defer></script>
   <script src="data/data.js?v=20261026-2" defer></script>
   <script src="api.js?v=20261026-2" defer></script>
-  <script src="app.js?v=20261202-l" defer></script>
+  <script src="app.js?v=20261202-j" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->

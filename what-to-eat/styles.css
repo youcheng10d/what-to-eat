@@ -161,7 +161,14 @@ body {
 .decide.loading .dice-ic { display: none; }
 
 /* —— 结果区 —— */
-#result { min-height: 120px; display: flex; flex-direction: column; }
+#result { min-height: 0; display: flex; flex-direction: column; }
+.result-hint {
+  margin: 0;
+  padding: 8px 0 4px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-sub);
+}
 
 .empty {
   border: 2px dashed var(--border);
@@ -666,6 +673,7 @@ body.modal-open { overflow: hidden; }
 }
 .nutri-toggle:hover { background: #fef7ee; }
 .nutri-toggle.is-open { border-style: solid; background: #fef7ee; }
+.nutri-toggle em { margin-left: auto; font-style: normal; font-size: 11.5px; color: var(--text-sub); }
 
 .nutri-body { margin-top: 10px; animation: rise 0.3s ease-out both; }
 .nutri-loading { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-sub); padding: 8px 2px; }
@@ -1110,6 +1118,3 @@ body.modal-open { overflow: hidden; }
   letter-spacing: 0.2px;
   color: var(--text-sub);
 }
-
-/* 结果区留出下限高度：空态与卡片高度差是 CLS 的主要来源，先兜掉一半跳动 */
-#result { min-height: 360px; }
