@@ -108,7 +108,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-c" />
+  <link rel="stylesheet" href="styles.css?v=20261207-d" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -171,7 +171,10 @@
 
     <!-- 结果区 -->
     <section id="result" class="reveal" style="--d:4" aria-live="polite">
-      <p class="result-hint">结果会出现在这里</p>
+      <div class="empty">
+        <svg class="ghost-ic" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8"/><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7"/><path d="m2.1 21.8 6.4-6.3"/><path d="m19 5-7 7"/></svg>
+        <p class="empty-hint">结果会出现在这里</p>
+      </div>
     </section>
 
     <!-- 我的收藏 · 浮动入口 -->

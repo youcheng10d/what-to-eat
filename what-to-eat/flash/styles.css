@@ -162,23 +162,16 @@ body {
 
 /* —— 结果区 —— */
 #result { min-height: 0; display: flex; flex-direction: column; }
-.result-hint {
-  margin: 0;
-  padding: 8px 0 4px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-sub);
-}
 
 .empty {
   border: 2px dashed var(--border);
   border-radius: var(--r-lg);
-  padding: 36px 20px;
+  padding: 20px;
   text-align: center;
   color: var(--text-sub);
   background: rgba(255, 255, 255, 0.55);
 }
-.empty .ghost-ic { opacity: 0.35; margin-bottom: 10px; }
+.empty .ghost-ic { width: 28px; height: 28px; opacity: 0.35; margin-bottom: 6px; }
 .empty-title { font-size: 16px; font-weight: 700; color: var(--text); }
 .empty-hint { font-size: 13px; margin-top: 4px; }
 .empty .ghost-btn { margin: 16px auto 0; display: inline-flex; }
