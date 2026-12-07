@@ -547,7 +547,19 @@
     const pick = e.target.closest("#flavorChips .pick");
     if (pick) pick.setAttribute("aria-pressed", String(pick.getAttribute("aria-pressed") !== "true"));
     const seg = e.target.closest(".seg-btn");
-    if (seg) setPick(`#${seg.closest(".seg").id}`, seg.dataset.value);
+    if (seg) { setPick(`#${seg.closest(".seg").id}`, seg.dataset.value); return; }
+    // 点在分段控件的内边距/间隙上：按最近的中心选中，避免「看着在按钮里却点不动」
+    const segBox = e.target.closest(".seg");
+    if (segBox) {
+      let best = null;
+      let bestD = Infinity;
+      segBox.querySelectorAll(".seg-btn").forEach((b) => {
+        const r = b.getBoundingClientRect();
+        const d = Math.abs(e.clientX - (r.left + r.width / 2));
+        if (d < bestD) { bestD = d; best = b; }
+      });
+      if (best) setPick(`#${segBox.id}`, best.dataset.value);
+    }
   });
 
   // —— 主流程：加载骨架 → 推荐卡片（单卡 1 张 / 三卡 3 张纵向堆叠）——
@@ -1033,13 +1045,13 @@
     if (r.menuCal) {
       const d = r.delta;
       delta = Math.abs(d) <= 30
-        ? `<p class="nutri-delta ok">菜单标 ${r.menuCal} kcal，拆解值差 ${d > 0 ? "+" : ""}${d}，基本对得上。</p>`
-        : `<p class="nutri-delta">菜单标 ${r.menuCal} kcal，按原料算是 ${r.total} kcal，差 ${d > 0 ? "+" : ""}${d} kcal。</p>`;
+        ? `<p class="nutri-delta ok">品类参考 ${r.menuCal} kcal，拆解值差 ${d > 0 ? "+" : ""}${d}，基本对得上。</p>`
+        : `<p class="nutri-delta">品类参考 ${r.menuCal} kcal（按品类填的粗略值），按原料算是 ${r.total} kcal，差 ${d > 0 ? "+" : ""}${d} kcal。</p>`;
     }
     const miss = r.missing && r.missing.length
       ? `<p class="nutri-miss">成分表未收录、未计入：${r.missing.join("、")}</p>` : "";
     return `
-      <p class="nutri-lead">模型只估克数，热量按成分表相乘</p>
+      <p class="nutri-lead">克数按食堂单份校准，热量按成分表相乘</p>
       <div class="nutri-head">
         <div><b>${r.total}</b><small>kcal · 按成分表算</small></div>
         <span class="nutri-src${isAI ? " is-ai" : ""}">${srcLabel}</span>
@@ -1048,7 +1060,7 @@
       <details class="nutri-formula">
         <summary>看算式</summary>
         <p>${formula}</p>
-        <p class="nutri-note">克数由${isAI ? "模型估算" : "本地规则估算"}，热量由成分表逐项相乘求和，每一行都能自己按计算器复核。</p>
+        <p class="nutri-note">克数由${isAI ? "模型估算并按食堂份量规则校准" : "本地规则估算"}，热量由成分表逐项相乘求和，每一行都能自己按计算器复核。</p>
       </details>
       ${delta}${miss}`;
   }

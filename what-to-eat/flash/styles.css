@@ -489,7 +489,8 @@ body.modal-open { overflow: hidden; }
 .seg { display: flex; gap: 6px; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; }
 .seg-btn {
   flex: 1;
-  padding: 9px 6px;
+  min-height: 44px;
+  padding: 10px 6px;
   border: none;
   border-radius: 10px;
   background: transparent;

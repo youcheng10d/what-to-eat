@@ -153,11 +153,15 @@
   // —— 本地估算：只在没有 Worker 或请求失败时使用，UI 会明确标注来源 ——
   const MAIN_HINTS = [
     [/回锅肉|红烧肉|五花|扣肉|把子肉/, "五花肉"],
-    [/排骨/, "猪里脊"],
+    [/排骨/, "排骨"],
+    [/猪脚|猪蹄/, "猪蹄"],
+    [/羊肉|羊排/, "羊肉"],
+    [/兔肉|兔/, "兔肉"],
     [/牛肉|牛柳|牛腩|肥牛|牛杂/, "牛肉"],
     [/鸡胸/, "鸡胸"],
     [/鸡腿|鸡排|鸡块|宫保鸡/, "鸡腿"],
     [/鸡翅/, "鸡翅"],
+    [/凤爪|鸡爪/, "鸡爪"],
     [/鸡/, "鸡肉"],
     [/鸭/, "鸭肉"],
     [/鱼|酸菜鱼|水煮鱼/, "草鱼"],
@@ -192,6 +196,14 @@
     "其他": [],
   };
 
+  function countOf(name) {
+    const m = /[（(《【]?\s*(\d+|[一二两三四五六七八九十]+)\s*[个只串根片块份]/.exec(String(name || ""));
+    if (!m) return 0;
+    if (/^\d+$/.test(m[1])) return Number(m[1]);
+    const CN = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+    return CN[m[1]] || 0;
+  }
+
   function localRecipe(dish) {
     const cat = dish.category || "其他";
     const name = dish.name || "";
@@ -207,6 +219,14 @@
     if (/汉堡|堡/.test(name) && !items.some((x) => x.name === "面包")) {
       items.push({ name: "面包", g: 80 });
     }
+    // 饺子/馄饨/包子/汤圆按个卖：皮或糯米按个数补进来，
+    // 否则本地兜底只剩油和馅，热量会低到离谱
+    const cnt = countOf(name);
+    if (/饺|锅贴/.test(name)) items.push({ name: "饺子皮", g: 9 * (cnt || 10) });
+    else if (/馄饨|云吞|抄手/.test(name)) items.push({ name: "饺子皮", g: 6 * (cnt || 10) });
+    else if (/小笼包|汤包|灌汤包/.test(name)) items.push({ name: "面粉", g: 12 * (cnt || 8) });
+    else if (/包子|肉包|菜包|豆沙包|奶黄包|叉烧包|流沙包|生煎包|烧麦|烧卖/.test(name)) items.push({ name: "面粉", g: 35 * (cnt || 2) });
+    else if (/汤圆|元宵/.test(name)) items.push({ name: "汤圆", g: 20 * (cnt || 8) });
 
     const main = MAIN_HINTS.find(([re]) => re.test(name));
     const proteinG = cat === "汤粥" ? 50 : cat === "早餐小吃" ? 80 : /荤/.test(dish.main || "") || dish.veg === false ? 110 : 90;
@@ -225,11 +245,13 @@
     }
 
     // 油量按品类与口味给：清淡档口少油，麻辣档口多油 —— 这一步是规则，不是模型，写进文档可复核
-    const OIL_BASE = { "面食": 12, "盖浇饭": 16, "家常小炒": 18, "麻辣系列": 22, "烧烤": 12, "早餐小吃": 8, "汤粥": 3, "其他": 12 };
+    const OIL_BASE = { "面食": 12, "盖浇饭": 16, "家常小炒": 18, "麻辣系列": 22, "烧烤": 12, "早餐小吃": 8, "汤粥": 3, "甜品饮品": 0, "其他": 12 };
     let oil = OIL_BASE[cat] == null ? 12 : OIL_BASE[cat];
-    if (flavors.includes("清淡")) oil = Math.max(3, Math.round(oil * 0.5));
-    else if (flavors.includes("辣") || flavors.includes("麻辣")) oil = Math.round(oil * 1.4);
-    items.push({ name: "食用油", g: oil });
+    if (oil > 0) {
+      if (flavors.includes("清淡")) oil = Math.max(3, Math.round(oil * 0.5));
+      else if (flavors.includes("辣") || flavors.includes("麻辣")) oil = Math.round(oil * 1.4);
+      items.push({ name: "食用油", g: oil });
+    }
     if (cat === "麻辣系列") items.push({ name: "火锅底料", g: 25 });
     return items;
   }
@@ -259,6 +281,10 @@
     if (!calc.rows.length) return null;
     // 只拆出油/糖/淀粉这类调味料，说明这道菜没拆对（如「核桃肉」被当成肉），交回本地估算
     if (calc.rows.length === 1 && /^(食用油|辣椒油|白砂糖|淀粉|酱油|醋)$/.test(calc.rows[0].name)) return null;
+    // 旧数据兜底：单份 60g 油、200g 面粉这类离谱克数，宁可回退本地估算
+    if (calc.total > 1800) return null;
+    if (calc.rows.some((r) => /^(食用油|辣椒油|红油|牛油|黄油)$/.test(r.name) && r.g > 40)) return null;
+    if (calc.rows.some((r) => r.g > 500)) return null;
     return {
       source: "ai-pre",
       items: hit.items,

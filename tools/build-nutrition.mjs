@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { sanitizeItems } from './nutrition-rules.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -57,15 +58,17 @@ if (!WORKER && !KEY) {
   process.exit(1);
 }
 
-// 与 ai-worker/index.js 的 NUTRITION_SYSTEM 保持一致
+// 与 ai-worker/index.js 的 NUTRITION_SYSTEM 保持一致的份量口径
 const SYSTEM = `你是大学食堂的营养拆解助手。用户给你一道真实在售的菜品，你估算它的主要原料与可食部克数。
 规则：
 0. 菜名里直接出现的食材必须出现在结果里（番茄炒蛋 → 番茄、鸡蛋；牛肉面 → 牛肉、面条），不要套用通用模板。
 1. 只输出 JSON，不要任何解释。
 2. 4-6 项原料，按克数从大到小排列。
-3. 克数是「一份」的熟重，取 5 的倍数，整份总重控制在 200-600g。
-4. name 必须是常见食材名（如 米饭、面条、猪五花、鸡蛋、番茄、食用油），不要写菜名，不要写品牌和调味料名。
-5. 绝对不要输出热量数值——热量由系统用食物成分表计算，你只负责给克数。
+3. 克数是「一份」的熟重，取 5 的倍数，普通单人份总重 200-500g。菜名带数量（如《8个》、（4个））时先估单个再乘数量：饺子/锅贴 20-25g/个，馄饨/云吞 15-20g/个，小笼包 25-30g/个，包子 60-90g/个，汤圆 20g/个；不要为了凑总重放大单只重量。
+4. 食用油按做法给：蒸/煮/炖/卤/汤粥 0-5g，炒 8-15g，煎/炸 15-20g，干锅/麻辣 20-25g；白砂糖不超过 10g。
+5. 肉类单份 80-150g，不要超过 150g；菜名点名的肉、蛋、豆腐必须出现。
+6. name 必须是常见食材名（如 米饭、面条、猪五花、鸡蛋、番茄、食用油），不要写菜名，不要写品牌和调味料名。
+7. 绝对不要输出热量数值——热量由系统用食物成分表计算，你只负责给克数。
 输出格式：{"items":[{"name":"米饭","g":250}]}`;
 
 // ---------- 载入数据与成分表 ----------
@@ -99,8 +102,9 @@ function readExisting() {
 const done = readExisting();
 
 // ---------- 模型调用 ----------
+// 不再把 menuCal 传给模型：data.js 里的 cal 是按品类补的粗略值，不是真实菜单热量，传进去只会误导份量
 function dishPayload(d) {
-  return { name: d.name, category: d.category, stall: d.stall, price: d.price, menuCal: d.cal };
+  return { name: d.name, category: d.category, stall: d.stall, price: d.price };
 }
 
 async function callOnce(d) {
@@ -245,9 +249,11 @@ async function worker() {
       report.push({ id: d.id, name: d.name, status: 'fail', samples: samples.length });
       continue;
     }
-    result[d.id] = { items: picked.items, agree: picked.peers, of: picked.validCount, at: new Date().toISOString().slice(0, 10) };
+    // 份量体检：油/糖/肉/主食按食堂单份封顶，按个卖的按个数封顶，超总热量再等比缩小
+    const clean = sanitizeItems(d, picked.items, FOOD);
+    result[d.id] = { items: clean.items, agree: picked.peers, of: picked.validCount, at: new Date().toISOString().slice(0, 10) };
     okCount++;
-    if (picked.peers < picked.validCount - 1) report.push({ id: d.id, name: d.name, status: 'low-agree', agree: picked.peers, of: picked.validCount, items: picked.items });
+    if (picked.peers < picked.validCount - 1) report.push({ id: d.id, name: d.name, status: 'low-agree', agree: picked.peers, of: picked.validCount, items: clean.items });
     if ((okCount + failCount) % 20 === 0) {
       flush(result);
       console.log(`进度 ${okCount + failCount}/${work.length}  一致 ${okCount}  失败 ${failCount}`);

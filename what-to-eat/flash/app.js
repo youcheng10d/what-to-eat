@@ -426,7 +426,19 @@
     const pick = e.target.closest("#flavorChips .pick");
     if (pick) pick.setAttribute("aria-pressed", String(pick.getAttribute("aria-pressed") !== "true"));
     const seg = e.target.closest(".seg-btn");
-    if (seg) setPick(`#${seg.closest(".seg").id}`, seg.dataset.value);
+    if (seg) { setPick(`#${seg.closest(".seg").id}`, seg.dataset.value); return; }
+    // 点在分段控件的内边距/间隙上：按最近的中心选中，避免「看着在按钮里却点不动」
+    const segBox = e.target.closest(".seg");
+    if (segBox) {
+      let best = null;
+      let bestD = Infinity;
+      segBox.querySelectorAll(".seg-btn").forEach((b) => {
+        const r = b.getBoundingClientRect();
+        const d = Math.abs(e.clientX - (r.left + r.width / 2));
+        if (d < bestD) { bestD = d; best = b; }
+      });
+      if (best) setPick(`#${segBox.id}`, best.dataset.value);
+    }
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !els.modal.hidden) { localStorage.setItem("wte.profileSeen", "1"); closeProfile(); }
