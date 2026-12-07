@@ -542,7 +542,7 @@ body.modal-open { overflow: hidden; }
 /* —— 卡片里的 ❤️ 按钮 —— */
 .dish-actions { display: flex; gap: 10px; align-items: center; }
 .dish-actions .ghost-btn { flex: 0 1 auto; }
-.fav-btn { padding: 10px 12px !important; line-height: 1 !important; }
+.fav-btn { padding: 10px 12px !important; line-height: 1.2 !important; white-space: nowrap; }
 .fav-btn.is-faved { color: #ff4d6d; border-color: #ffd6de; background: #fff5f7; }
 
 /* —— 收藏面板 —— */

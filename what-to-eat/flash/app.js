@@ -41,6 +41,8 @@
     result: $("#result"),
     date: $("#dateLine"),
     profileBtn: $("#profileBtn"),
+    helpBtn: $("#helpBtn"),
+    helpModal: $("#helpModal"),
     profileSummary: $("#profileSummary"),
     modal: $("#profileModal"),
     avoid: $("#avoidInput"),
@@ -285,6 +287,21 @@
   }
 
   els.profileBtn.addEventListener("click", openProfile);
+  // 使用说明：轻量弹窗，不参与表单流程
+  let helpOpen = false;
+  els.helpBtn.addEventListener("click", () => {
+    helpOpen = true;
+    els.helpModal.hidden = false;
+    requestAnimationFrame(() => els.helpModal.classList.add("is-open"));
+    document.body.classList.add("modal-open");
+  });
+  els.helpModal.addEventListener("click", (e) => {
+    if (!helpOpen || !e.target.closest("[data-close]")) return;
+    helpOpen = false;
+    els.helpModal.classList.remove("is-open");
+    document.body.classList.remove("modal-open");
+    setTimeout(() => { els.helpModal.hidden = true; }, 180);
+  });
   els.profileSave.addEventListener("click", saveProfile);
   els.profileSkip.addEventListener("click", () => {
     localStorage.setItem("wte.profileSeen", "1");
@@ -368,7 +385,7 @@
         ${matched.length ? `<div class="match">${matched.map((m) => `<span class="mchip">${icon("check", 13)}${m}</span>`).join("")}</div>` : ""}
         <div class="dish-actions">
           <button class="ghost-btn pick-btn" data-action="pick" data-idx="${idx}">${icon("check", 16)}${pickLabel}</button>
-          <button class="ghost-btn fav-btn${isFavorite(d.id) ? " is-faved" : ""}" data-action="fav-toggle" data-idx="${idx}" aria-label="${isFavorite(d.id) ? "取消收藏" : "收藏"}">${icon(isFavorite(d.id) ? "heartFilled" : "heart", 16)}</button>
+          <button class="ghost-btn fav-btn${isFavorite(d.id) ? " is-faved" : ""}" data-action="fav-toggle" data-idx="${idx}" aria-label="${isFavorite(d.id) ? "取消收藏" : "收藏"}">${icon(isFavorite(d.id) ? "heartFilled" : "heart", 16)}<span>${isFavorite(d.id) ? "已收藏" : "收藏"}</span></button>
         </div>
       </article>`;
   }
@@ -640,7 +657,7 @@
         const c = state.lastCards[cardIdx];
         if (c && c.dish && c.dish.id === id) {
           btn.classList.remove("is-faved");
-          btn.innerHTML = icon("heart", 16);
+          btn.innerHTML = icon("heart", 16) + `<span>收藏</span>`;
           btn.setAttribute("aria-label", "收藏");
         }
       });

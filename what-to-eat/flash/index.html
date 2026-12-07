@@ -108,7 +108,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-d" />
+  <link rel="stylesheet" href="styles.css?v=20261207-e" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -151,7 +151,10 @@
         <button type="button" class="chip" data-add="清淡养生">清淡养生</button>
       </div>
       <div class="pref-foot">
-        <button type="button" id="profileBtn" class="ghost-btn compact">建立口味档案</button>
+        <div class="pref-foot-row">
+          <button type="button" id="profileBtn" class="ghost-btn compact">建立口味档案</button>
+          <button type="button" id="helpBtn" class="ghost-btn compact">使用说明</button>
+        </div>
         <p id="profileSummary" class="profile-summary" hidden></p>
       </div>
     </section>
@@ -259,10 +262,41 @@
     </div>
   </div>
 
+  <!-- 使用说明 -->
+  <div class="modal" id="helpModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="helpTitle">吃嘛怎么用</h2>
+          <p>三步，十秒看完；不填偏好也能直接决定。</p>
+        </div>
+        <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <section class="field">
+          <h3>1 · 写下偏好</h3>
+          <p class="field-hint">一句话就行，比如「预算 15 元、不想吃辣」；也可以只点上面的快捷标签，或者什么都不填。</p>
+        </section>
+        <section class="field">
+          <h3>2 · 点「替我决定」</h3>
+          <p class="field-hint">从 2382 道真实菜品里选一道，卡片上写清价格、热量、档口和楼层。</p>
+        </section>
+        <section class="field">
+          <h3>3 · 就这个 / 收藏</h3>
+          <p class="field-hint">点「就这个」记为今天吃过，当天不再重复推荐，5 秒内可撤销；点「收藏」留到以后慢慢看。</p>
+        </section>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="decide compact" data-close="1">知道了</button>
+      </div>
+    </div>
+  </div>
+
   <script src="mock.js?v=20261026-2" defer></script>
   <script src="data/data.js?v=20261026-2" defer></script>
   <script src="api.js?v=20261026-2" defer></script>
-  <script src="app.js?v=20261202-j" defer></script>
+  <script src="app.js?v=20261207-e" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->

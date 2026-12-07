@@ -41,6 +41,8 @@
     result: $("#result"),
     date: $("#dateLine"),
     profileBtn: $("#profileBtn"),
+    helpBtn: $("#helpBtn"),
+    helpModal: $("#helpModal"),
     profileSummary: $("#profileSummary"),
     modal: $("#profileModal"),
     avoid: $("#avoidInput"),
@@ -171,7 +173,7 @@
       const card = state.lastCards[Number(btn.dataset.idx)];
       if (!card || !card.dish || card.dish.id !== dishId) return;
       btn.classList.toggle("is-faved", faved);
-      btn.innerHTML = icon(faved ? "heartFilled" : "heart", 16);
+      btn.innerHTML = icon(faved ? "heartFilled" : "heart", 16) + `<span>${faved ? "已收藏" : "收藏"}</span>`;
       btn.setAttribute("aria-label", faved ? "取消收藏" : "收藏");
     });
   }
@@ -362,6 +364,7 @@
   let profileEntry = null;
   let shotEntry = null;
   let aiEntry = null;
+  let helpEntry = null;
   function openProfile() {
     fillProfileForm();
     profileEntry = openModal(els.modal, { dismissible: "hard" });
@@ -386,6 +389,10 @@
   }
 
   els.profileBtn.addEventListener("click", openProfile);
+  els.helpBtn.addEventListener("click", () => { helpEntry = openModal(els.helpModal, { dismissible: "hard" }); });
+  els.helpModal.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) closeModal(helpEntry);
+  });
   els.profileSave.addEventListener("click", saveProfile);
   els.profileSkip.addEventListener("click", () => {
     localStorage.setItem("wte.profileSeen", "1");
@@ -497,7 +504,7 @@
         ${matched.length ? `<div class="match">${matched.map((m) => `<span class="mchip">${icon("check", 13)}${m}</span>`).join("")}</div>` : ""}
         <div class="dish-actions">
           <button class="ghost-btn pick-btn" data-action="pick" data-idx="${idx}">${icon("check", 16)}${pickLabel}</button>
-          <button class="ghost-btn fav-btn${isFavorite(d.id) ? " is-faved" : ""}" data-action="fav-toggle" data-idx="${idx}" aria-label="${isFavorite(d.id) ? "取消收藏" : "收藏"}">${icon(isFavorite(d.id) ? "heartFilled" : "heart", 16)}</button>
+          <button class="ghost-btn fav-btn${isFavorite(d.id) ? " is-faved" : ""}" data-action="fav-toggle" data-idx="${idx}" aria-label="${isFavorite(d.id) ? "取消收藏" : "收藏"}">${icon(isFavorite(d.id) ? "heartFilled" : "heart", 16)}<span>${isFavorite(d.id) ? "已收藏" : "收藏"}</span></button>
         </div>
       </article>`;
   }
