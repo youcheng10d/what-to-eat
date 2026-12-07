@@ -1018,8 +1018,6 @@ body.modal-open { overflow: hidden; }
 }
 .shot-zone img { width: 100%; max-height: 300px; object-fit: cover; display: block; }
 .shot-empty { display: grid; place-items: center; gap: 6px; padding: 26px; color: var(--text-sub); text-align: center; }
-.shot-empty p { font-size: 14px; font-weight: 600; color: var(--text); }
-.shot-empty small { font-size: 12px; }
 .shot-actions { display: flex; gap: 8px; margin-top: 10px; }
 /* 网页自绘相机：Firefox 安卓不认 capture，只能自己开 getUserMedia */
 .shot-cam { position: relative; width: 100%; }

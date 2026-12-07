@@ -163,6 +163,20 @@ function kcalOf(items, FOOD) {
   return t;
 }
 
+// 同类原料按总量封顶：超了就等比例缩小，保持相对配比
+function clampGroup(list, test, cap, label, changes) {
+  const idx = [];
+  list.forEach((x, i) => { if (test(x.name)) idx.push(i); });
+  if (!idx.length) return;
+  const sum = idx.reduce((s, i) => s + list[i].g, 0);
+  if (sum <= cap) return;
+  idx.forEach((i) => {
+    const next = Math.max(1, Math.round(list[i].g * cap / sum));
+    changes.push(`${list[i].name} ${list[i].g}→${next}（${label}）`);
+    list[i].g = next;
+  });
+}
+
 /**
  * 给一道菜的原料克数做份量体检。
  * @param {{name:string, category:string}} dish
@@ -222,7 +236,7 @@ export function sanitizeItems(dish, items, FOOD) {
     }
   }
   for (const h of NOODLE_OR_RICE) {
-    if (NO_RICE && h.name === "米饭") break;
+    if (NO_RICE && h.name === "米饭") continue;
     if (!h.re.test(name)) continue;
     if (!list.some((x) => h.fam.test(x.name))) {
       list.push({ name: h.name, g: h.g });
@@ -234,44 +248,13 @@ export function sanitizeItems(dish, items, FOOD) {
   // 4) 按个卖：面皮/糯米、馅料按个数封顶（放在主料覆盖之后，补进来的馅料也受个数约束）
   if (cls) {
     const count = parseCount(name) || cls.def;
-    const doughCap = Math.round(cls.dough * count);
-    const meatCap = Math.round(cls.meat * count);
-    if (doughCap > 0) {
-      const idx = list.map((x, i) => (DOUGH.test(x.name) ? i : -1)).filter((i) => i >= 0);
-      const sum = idx.reduce((s, i) => s + list[i].g, 0);
-      if (sum > doughCap) {
-        idx.forEach((i) => {
-          const next = Math.max(1, Math.round(list[i].g * doughCap / sum));
-          changes.push(`${list[i].name} ${list[i].g}→${next}（${count}个封顶）`);
-          list[i].g = next;
-        });
-      }
-    }
-    if (meatCap > 0) {
-      const idx = list.map((x, i) => (MEAT.test(x.name) ? i : -1)).filter((i) => i >= 0);
-      const sum = idx.reduce((s, i) => s + list[i].g, 0);
-      if (sum > meatCap) {
-        idx.forEach((i) => {
-          const next = Math.max(1, Math.round(list[i].g * meatCap / sum));
-          changes.push(`${list[i].name} ${list[i].g}→${next}（${count}个馅料封顶）`);
-          list[i].g = next;
-        });
-      }
-    }
+    if (cls.dough > 0) clampGroup(list, (n) => DOUGH.test(n), Math.round(cls.dough * count), `${count}个封顶`, changes);
+    if (cls.meat > 0) clampGroup(list, (n) => MEAT.test(n), Math.round(cls.meat * count), `${count}个馅料封顶`, changes);
   }
 
   // 5) 油、糖：同类合并后按总量封顶
-  for (const [test, cap] of [[OIL, oilCapOf(dish)], [SUGAR, sugarCapOf(dish)]]) {
-    const idx = list.map((x, i) => (test.test(x.name) ? i : -1)).filter((i) => i >= 0);
-    const sum = idx.reduce((s, i) => s + list[i].g, 0);
-    if (sum > cap) {
-      idx.forEach((i) => {
-        const next = Math.max(1, Math.round(list[i].g * cap / sum));
-        changes.push(`${list[i].name} ${list[i].g}→${next}（油糖封顶）`);
-        list[i].g = next;
-      });
-    }
-  }
+  clampGroup(list, (n) => OIL.test(n), oilCapOf(dish), "油糖封顶", changes);
+  clampGroup(list, (n) => SUGAR.test(n), sugarCapOf(dish), "油糖封顶", changes);
 
   // 6) 整份总重封顶 800g
   let weight = list.reduce((s, x) => s + x.g, 0);

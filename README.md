@@ -171,7 +171,7 @@ AI 只接在两端，不进入中间的抽签环节：
 - 纯静态：HTML + CSS + 原生 JavaScript，零框架、零构建，双击 index.html 即可运行
 - 数据层：mock.js 为 50 道模拟数据兜底，data/data.js 为真实菜品数据，前端优先读取后者
 - 服务层：api.js 提供 API.recommend({ text, profile, feedback, excludeIds, recentStalls, mode, novelty }) 异步接口，签名与返回结构对齐未来后端
-- AI 层：ai.js 是唯一的热量计算入口与 AI 调用闸门，负责缓存、超时、降级与来源标注；data/ingredients.js 是 116 条食材成分表
+- AI 层：ai.js 是唯一的热量计算入口与 AI 调用闸门，负责缓存、超时、降级与来源标注；data/ingredients.js 是 126 条食材成分表
 - 代理层：ai-worker/ 是 Cloudflare Worker，Key 存服务端，前端拿不到；三个端点 /nutrition /portrait /oracle，契约层禁止模型返回热量
 - 视图层：app.js 负责状态管理与 DOM 渲染，图标统一使用 Lucide 内联 SVG
 - 动效：分组淡入、卡片弹入、加载骨架屏，并适配 prefers-reduced-motion
