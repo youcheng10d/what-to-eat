@@ -27,9 +27,22 @@ for (let i = 2; i < process.argv.length; i++) {
   args[k] = v;
 }
 
-const BASE = args.base || 'https://api.siliconflow.cn/v1';
-const KEY = args.key || process.env.AI_KEY || process.env.SILICONFLOW_API_KEY || '';
-const MODEL = args.model || 'Qwen/Qwen3.6-35B-A3B';
+// 本地密钥文件（已 gitignore）：ai-worker/.dev.vars，格式 AI_KEY=sk-xxx
+function readDevVars() {
+  const f = path.join(ROOT, 'ai-worker', '.dev.vars');
+  if (!fs.existsSync(f)) return {};
+  const out = {};
+  for (const line of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m) out[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+  return out;
+}
+const DEV = readDevVars();
+
+const BASE = args.base || process.env.AI_BASE || DEV.AI_BASE || 'https://api.siliconflow.cn/v1';
+const KEY = args.key || process.env.AI_KEY || process.env.SILICONFLOW_API_KEY || DEV.AI_KEY || DEV.SILICONFLOW_API_KEY || '';
+const MODEL = args.model || process.env.NUTRITION_MODEL || DEV.NUTRITION_MODEL || 'Qwen/Qwen3.6-35B-A3B';
 const WORKER = args.worker || '';
 const SAMPLES = Math.max(1, Number(args.samples) || 3);
 const CONCURRENCY = Math.max(1, Number(args.concurrency) || 6);
@@ -39,7 +52,8 @@ const REPORT = path.resolve(ROOT, args.report || 'tools/nutrition-report.json');
 const RESUME = args['no-resume'] !== 'true';
 
 if (!WORKER && !KEY) {
-  console.error('缺少凭据：请传 --key、设置 AI_KEY，或改用 --worker <已部署的 Worker 地址>');
+  console.error('缺少凭据：把 AI_KEY=sk-xxx 写进 ai-worker/.dev.vars（已 gitignore），或传 --key / 设置环境变量 AI_KEY。');
+  console.error('如果本机连不上 api.siliconflow.cn，可改用 --worker <已部署的 Worker 地址>。');
   process.exit(1);
 }
 
