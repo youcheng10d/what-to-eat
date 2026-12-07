@@ -10,6 +10,7 @@ dist/
 **/.dev.vars
 .env
 .env.*
+siliconflow-api-key-*.txt
 
 # 预计算低一致性报告（随数据重生成）
 tools/nutrition-report.json
