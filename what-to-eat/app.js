@@ -92,13 +92,18 @@
     recentStalls: loadJSON("wte.recentStalls", []),
     // 最近 10 张卡的口味槽位（f=主角口味，e=是否换口味，s=是否强反差），用于欠账制探索
     flavorHistory: loadJSON("wte.flavorHistory", []),
-    favorites: loadJSON("wte.favorites", []),
+    favorites: normalizeFavorites(loadJSON("wte.favorites", [])),
     eatenToday: loadJSON("wte.eatenToday", { date: "", ids: [] }),
     // 每道菜吃过几次：按钮上直接显示“吃过 n 次”，比“已记下”更能说明发生了什么
     dishCount: loadJSON("wte.dishCount", {}),
     lastCards: [],
     slotTimer: null,
   };
+  // 去重后的收藏写回一次，避免旧数据在下次启动又冒出来
+  (() => {
+    const raw = loadJSON("wte.favorites", []);
+    if (JSON.stringify(raw) !== JSON.stringify(state.favorites)) saveJSON("wte.favorites", state.favorites);
+  })();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function loadJSON(key, fallback) {
@@ -130,8 +135,29 @@
   }
 
   // —— 收藏夹 ——
+  // 旧版本的撤销逻辑可能把同一道菜写两次（先撤销再收藏、再点撤销），
+  // 加载时统一去重：优先按菜品 id，其次按「菜名+档口+食堂」兜住数据换代后的旧条目
+  function normalizeFavorites(list) {
+    const seen = new Map();
+    (Array.isArray(list) ? list : []).forEach((f) => {
+      if (!f || f.id == null) return;
+      // 旧数据里 id 可能被存成字符串，先统一成数字，否则和卡片上的数字 id 永远对不上，会重复收藏
+      const id = Number(f.id);
+      if (!Number.isFinite(id)) return;
+      const item = Object.assign({}, f, { id });
+      const key = `${item.name || ""}|${item.stall || ""}|${item.canteen || ""}`;
+      const prev = seen.get(key);
+      if (!prev || (item.time || 0) >= (prev.time || 0)) seen.set(key, item);
+    });
+    return Array.from(seen.values());
+  }
   function isFavorite(dishId) {
     return state.favorites.some((f) => f.id === dishId);
+  }
+  function addFavorite(entry) {
+    const dup = state.favorites.some((f) => f.id === entry.id
+      || (f.name === entry.name && (f.stall || "") === (entry.stall || "") && (f.canteen || "") === (entry.canteen || "")));
+    if (!dup) state.favorites.push(entry);
   }
   function toggleFavorite(dish) {
     const idx = state.favorites.findIndex((f) => f.id === dish.id);
@@ -145,7 +171,7 @@
       toast(`已取消收藏 ${removed.name}`, {
         label: "撤销",
         run: () => {
-          state.favorites.push(removed);
+          addFavorite(removed);
           saveJSON("wte.favorites", state.favorites);
           updateFavFab();
           syncFavButton(removed.id);
@@ -154,7 +180,7 @@
       });
       return;
     }
-    state.favorites.push({
+    addFavorite({
       id: dish.id,
       name: dish.name,
       stall: dish.stall || "",
@@ -594,7 +620,7 @@
         </div>
         ${isWeight ? `<p class="weight-note">牌面 ${d.unitPrice} 元/${d.unit}，按 400g 估一份；实际以称重结算</p>` : ""}
         <button type="button" class="nutri-toggle" data-action="nutri" data-idx="${idx}" aria-expanded="false" aria-label="查看 AI 热量计算依据">
-          ${icon("sparkles", 15)}<span>AI计算热量</span>
+          <span class="nutri-emoji" aria-hidden="true">⭐</span><span>AI计算热量</span>
         </button>
         <div class="nutri-body" data-nutri-body="${idx}" hidden></div>
         ${d.stall ? `<div class="dish-stall">${icon("pin", 14)}<span>${stallLine(d)}</span></div>` : ""}
@@ -642,7 +668,7 @@
       ${multi ? `<div class="card-dots" aria-label="三张卡切换">${cards.map((_, i) => `<button type="button" class="card-dot${i === 0 ? " is-on" : ""}" data-dot="${i}" aria-label="第 ${i + 1} 张"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>
       <p class="swipe-hint">左右滑动，看看另外两张</p>` : ""}
       <div class="group-actions">
-        <button class="ghost-btn" data-action="reroll">${icon("refresh-cw", 16)}${multi ? "整组换一个" : "换一个"}</button>
+        <button class="ghost-btn pinch" data-action="reroll">${icon("refresh-cw", 16)}${multi ? "整组换一个" : "换一个"}</button>
       </div>`;
     focusResult();
     state.lastCards = cards;
@@ -877,6 +903,17 @@
 
   // —— 收藏面板事件 ——
   initFavFloat();
+  // 关键按钮轻捏：和收藏悬浮窗同一套手感
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".pinch");
+    if (!btn || btn.disabled) return;
+    btn.classList.add("is-pinching");
+  });
+  ["pointerup", "pointercancel"].forEach((type) =>
+    document.addEventListener(type, () => {
+      $$(".pinch.is-pinching").forEach((btn) => btn.classList.remove("is-pinching"));
+    })
+  );
   els.favFab.addEventListener("click", () => {
     if (els.favPanel.hidden) openFavPanel(); else closeFavPanel();
   });
@@ -895,7 +932,7 @@
         toast(`已取消收藏 ${removed.name}`, {
           label: "撤销",
           run: () => {
-            state.favorites.push(removed);
+            addFavorite(removed);
             saveJSON("wte.favorites", state.favorites);
             updateFavFab();
             renderFavoritesPanel();
@@ -1068,7 +1105,17 @@
         b.setAttribute("aria-selected", String(on));
       });
       currentMode = mode;
-      window.scrollTo({ top: modeScroll[mode] || 0 });
+      if (mode === "oracle" && !modeScroll.oracle) {
+        // 第一次进罗盘不要跳回页首：把切换栏顶到上方，罗盘内容正好落在下面
+        requestAnimationFrame(() => {
+          const tabs = document.querySelector(".mode-tabs");
+          if (!tabs) return;
+          const top = Math.max(0, window.scrollY + tabs.getBoundingClientRect().top - 10);
+          window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
+        });
+      } else {
+        window.scrollTo({ top: modeScroll[mode] || 0 });
+      }
       if (mode === "oracle") {
         // 转盘是罗盘的主角，进页面就该在，而不是等点了「转」才凭空出现
         if (els.wheelStage) els.wheelStage.hidden = false;

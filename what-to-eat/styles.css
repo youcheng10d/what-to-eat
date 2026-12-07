@@ -445,7 +445,7 @@ body.modal-open { overflow: hidden; }
 .help-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .help-list li {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 116px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -1227,3 +1227,13 @@ body.modal-open { overflow: hidden; }
   letter-spacing: 0.2px;
   color: var(--text-sub);
 }
+
+/* —— 轻捏手感：替我决定 / 试试新的 / 换一个，与收藏悬浮窗一致 —— */
+.pinch {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s, opacity 0.18s,
+    border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+.pinch.is-pinching,
+.pinch.is-pinching:hover:not(:disabled) { transform: scale(0.955); }
+.nutri-emoji { font-size: 15px; line-height: 1; }
+.help-emoji { font-size: 14px; line-height: 1; }

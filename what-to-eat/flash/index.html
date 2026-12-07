@@ -108,7 +108,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-j" />
+  <link rel="stylesheet" href="styles.css?v=20261207-k" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -161,12 +161,12 @@
 
     <!-- 决定按钮 -->
     <div class="actions reveal" style="--d:3">
-      <button type="button" id="decide" class="decide">
+      <button type="button" id="decide" class="decide pinch">
         <svg class="dice-ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>
         <span class="spinner" aria-hidden="true"></span>
         <span id="decideText">替我决定！</span>
       </button>
-      <button type="button" id="novelty" class="ghost-btn novelty-btn">
+      <button type="button" id="novelty" class="ghost-btn novelty-btn pinch">
         <svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg>
         试试新的！
       </button>
@@ -246,7 +246,7 @@
         </section>
         <section class="field">
           <h3>避雷 <span>可不填</span></h3>
-          <input type="text" id="avoidInput" placeholder="例如：香菜、肥肉、兰州拉面（填档口名会整个档口避开）" />
+          <input type="text" id="avoidInput" placeholder="香菜、肥肉、拉面（档口可避）" />
         </section>
         <section class="field">
           <h3>显示模式</h3>
@@ -272,8 +272,7 @@
         <div class="help-head">
           <span class="help-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></span>
           <div>
-            <h2 id="helpTitle">四个按钮怎么用</h2>
-            <p>每个按钮长什么样、点了会发生什么。</p>
+            <h2 id="helpTitle">按钮与玩法说明</h2>
           </div>
         </div>
         <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
@@ -296,6 +295,10 @@
             <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>收藏</span>
             <p>留到以后慢慢看；再点一次取消，同样可以撤销。</p>
           </li>
+          <li>
+            <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>换一个</span>
+            <p>对这道菜不满意就再换一道；三卡模式下按钮叫「整组换一个」。</p>
+          </li>
         </ul>
       </div>
       <div class="modal-foot">
@@ -307,7 +310,7 @@
   <script src="mock.js?v=20261026-2" defer></script>
   <script src="data/data.js?v=20261026-2" defer></script>
   <script src="api.js?v=20261026-2" defer></script>
-  <script src="app.js?v=20261207-j" defer></script>
+  <script src="app.js?v=20261207-k" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->

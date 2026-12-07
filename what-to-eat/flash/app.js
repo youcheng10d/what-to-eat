@@ -62,13 +62,18 @@
     recentStalls: loadJSON("wte.recentStalls", []),
     // 最近 10 张卡的口味槽位（f=主角口味，e=是否换口味，s=是否强反差），用于欠账制探索
     flavorHistory: loadJSON("wte.flavorHistory", []),
-    favorites: loadJSON("wte.favorites", []),
+    favorites: normalizeFavorites(loadJSON("wte.favorites", [])),
     eatenToday: loadJSON("wte.eatenToday", { date: "", ids: [] }),
     // 每道菜吃过几次：按钮上直接显示“吃过 n 次”，比“已记下”更能说明发生了什么
     dishCount: loadJSON("wte.dishCount", {}),
     lastCards: [],
     slotTimer: null,
   };
+  // 去重后的收藏写回一次，避免旧数据在下次启动又冒出来
+  (() => {
+    const raw = loadJSON("wte.favorites", []);
+    if (JSON.stringify(raw) !== JSON.stringify(state.favorites)) saveJSON("wte.favorites", state.favorites);
+  })();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function loadJSON(key, fallback) {
@@ -100,6 +105,21 @@
   }
 
   // —— 收藏夹 ——
+  // 旧数据可能把同一道菜写两次：加载时按 id 与「菜名+档口+食堂」去重
+  function normalizeFavorites(list) {
+    const seen = new Map();
+    (Array.isArray(list) ? list : []).forEach((f) => {
+      if (!f || f.id == null) return;
+      // 旧数据里 id 可能被存成字符串，先统一成数字，否则和卡片上的数字 id 永远对不上，会重复收藏
+      const id = Number(f.id);
+      if (!Number.isFinite(id)) return;
+      const item = Object.assign({}, f, { id });
+      const key = `${item.name || ""}|${item.stall || ""}|${item.canteen || ""}`;
+      const prev = seen.get(key);
+      if (!prev || (item.time || 0) >= (prev.time || 0)) seen.set(key, item);
+    });
+    return Array.from(seen.values());
+  }
   function isFavorite(dishId) {
     return state.favorites.some((f) => f.id === dishId);
   }
@@ -498,7 +518,7 @@
       <div class="card-stack${multi ? " is-multi" : ""}">${cards.map((c, i) => cardHTML(c, i, cards.length)).join("")}</div>
       ${multi ? `<p class="swipe-hint">← 左右滑动，看看另外两张 →</p>` : ""}
       <div class="group-actions">
-        <button class="ghost-btn" data-action="reroll">${icon("refresh-cw", 16)}${multi ? "整组换一个" : "换一个"}</button>
+        <button class="ghost-btn pinch" data-action="reroll">${icon("refresh-cw", 16)}${multi ? "整组换一个" : "换一个"}</button>
       </div>`;
     focusResult();
     state.lastCards = cards;
@@ -762,6 +782,17 @@
 
   // —— 收藏面板事件 ——
   initFavFloat();
+  // 关键按钮轻捏：和收藏悬浮窗同一套手感
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".pinch");
+    if (!btn || btn.disabled) return;
+    btn.classList.add("is-pinching");
+  });
+  ["pointerup", "pointercancel"].forEach((type) =>
+    document.addEventListener(type, () => {
+      $$(".pinch.is-pinching").forEach((btn) => btn.classList.remove("is-pinching"));
+    })
+  );
   els.favFab.addEventListener("click", () => {
     if (els.favPanel.hidden) openFavPanel(); else closeFavPanel();
   });
