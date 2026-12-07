@@ -404,6 +404,7 @@
     stopSlot();
     // 换一组就作废旧卡的撤销倒计时，否则旧定时器会按 idx 锁到新卡
     Object.keys(pickTimers).forEach((k) => { clearTimeout(pickTimers[k]); delete pickTimers[k]; });
+    Object.keys(favTimers).forEach((k) => { clearTimeout(favTimers[k]); delete favTimers[k]; });
     const cards = data.cards || [];
     const multi = cards.length > 1;
     const conflicts = data.conflicts || [];
@@ -456,6 +457,42 @@
 
   // pickTimers: { [idx]: timeoutId } —— 每张卡独立的撤销倒计时
   const pickTimers = {};
+  // favTimers: { [dishId]: timeoutId } —— 收藏后的 5 秒撤销窗口，与「就这个」一致
+  const favTimers = {};
+  function clearFavTimer(id) {
+    if (favTimers[id]) { clearTimeout(favTimers[id]); delete favTimers[id]; }
+  }
+  function markFavUndo(dishId) {
+    els.result.querySelectorAll('[data-action="fav-toggle"]').forEach((btn) => {
+      const card = state.lastCards[Number(btn.dataset.idx)];
+      if (!card || !card.dish || card.dish.id !== dishId) return;
+      btn.innerHTML = icon("heartFilled", 16) + `<span>已收藏</span><span class="pick-undo" data-undo-fav="${dishId}">撤销</span>`;
+    });
+    clearFavTimer(dishId);
+    favTimers[dishId] = setTimeout(() => {
+      delete favTimers[dishId];
+      els.result.querySelectorAll('[data-action="fav-toggle"]').forEach((btn) => {
+        const card = state.lastCards[Number(btn.dataset.idx)];
+        if (!card || !card.dish || card.dish.id !== dishId) return;
+        btn.innerHTML = icon("heartFilled", 16) + `<span>已收藏</span>`;
+      });
+    }, 5000);
+  }
+  function undoFav(dishId) {
+    clearFavTimer(dishId);
+    if (!isFavorite(dishId)) return;
+    state.favorites = state.favorites.filter((f) => f.id !== dishId);
+    saveJSON("wte.favorites", state.favorites);
+    updateFavFab();
+    renderFavoritesPanel();
+    els.result.querySelectorAll('[data-action="fav-toggle"]').forEach((btn) => {
+      const card = state.lastCards[Number(btn.dataset.idx)];
+      if (!card || !card.dish || card.dish.id !== dishId) return;
+      btn.classList.remove("is-faved");
+      btn.innerHTML = icon("heart", 16) + `<span>收藏</span>`;
+      btn.setAttribute("aria-label", "收藏");
+    });
+  }
 
   function recordPick(idx) {
     const card = state.lastCards[idx];
@@ -610,6 +647,8 @@
   els.novelty.addEventListener("click", () => roll({ novelty: true, excludeCurrent: true }));
   els.result.addEventListener("click", (e) => {
     if (e.target.closest('[data-action="compare"]')) { compareBoth(); return; }
+    const favUndo = e.target.closest("[data-undo-fav]");
+    if (favUndo) { undoFav(Number(favUndo.dataset.undoFav)); return; }
     const undo = e.target.closest(".pick-undo");
     if (undo) { undoPick(Number(undo.dataset.undoIdx)); return; }
     const pick = e.target.closest('[data-action="pick"]');
@@ -629,8 +668,13 @@
         if (btn) {
           const faved = isFavorite(card.dish.id);
           btn.classList.toggle("is-faved", faved);
-          btn.innerHTML = icon(faved ? "heartFilled" : "heart", 16);
           btn.setAttribute("aria-label", faved ? "取消收藏" : "收藏");
+          if (faved) {
+            markFavUndo(card.dish.id);
+          } else {
+            clearFavTimer(card.dish.id);
+            btn.innerHTML = icon("heart", 16) + `<span>收藏</span>`;
+          }
         }
       }
       return;
@@ -656,6 +700,7 @@
         const cardIdx = Number(btn.dataset.idx);
         const c = state.lastCards[cardIdx];
         if (c && c.dish && c.dish.id === id) {
+          clearFavTimer(id);
           btn.classList.remove("is-faved");
           btn.innerHTML = icon("heart", 16) + `<span>收藏</span>`;
           btn.setAttribute("aria-label", "收藏");

@@ -136,6 +136,7 @@
     const idx = state.favorites.findIndex((f) => f.id === dish.id);
     if (idx >= 0) {
       const [removed] = state.favorites.splice(idx, 1);
+      clearFavTimer(removed.id);
       saveJSON("wte.favorites", state.favorites);
       updateFavFab();
       syncFavButton(removed.id);
@@ -164,7 +165,30 @@
     saveJSON("wte.favorites", state.favorites);
     updateFavFab();
     syncFavButton(dish.id);
+    markFavUndo(dish.id);
     toast(`已收藏 ${dish.name}`);
+  }
+  // 收藏后 5 秒内按钮里带「撤销」，超时收回，与「就这个」的手感一致
+  function markFavUndo(dishId) {
+    els.result.querySelectorAll('[data-action="fav-toggle"]').forEach((btn) => {
+      const card = state.lastCards[Number(btn.dataset.idx)];
+      if (!card || !card.dish || card.dish.id !== dishId) return;
+      btn.innerHTML = icon("heartFilled", 16) + `<span>已收藏</span><span class="pick-undo" data-undo-fav="${dishId}">撤销</span>`;
+    });
+    clearFavTimer(dishId);
+    favTimers[dishId] = setTimeout(() => {
+      delete favTimers[dishId];
+      syncFavButton(dishId);
+    }, 5000);
+  }
+  function undoFav(dishId) {
+    clearFavTimer(dishId);
+    if (!isFavorite(dishId)) return;
+    state.favorites = state.favorites.filter((f) => f.id !== dishId);
+    saveJSON("wte.favorites", state.favorites);
+    updateFavFab();
+    syncFavButton(dishId);
+    renderFavoritesPanel();
   }
   // 卡片上的收藏按钮跟着状态走，避免只改数据不改 UI
   function syncFavButton(dishId) {
@@ -523,6 +547,7 @@
     stopSlot();
     // 换一组就作废旧卡的撤销倒计时，否则旧定时器会按 idx 锁到新卡
     Object.keys(pickTimers).forEach((k) => { clearTimeout(pickTimers[k]); delete pickTimers[k]; });
+    Object.keys(favTimers).forEach((k) => { clearTimeout(favTimers[k]); delete favTimers[k]; });
     const cards = data.cards || [];
     const multi = cards.length > 1;
     const conflicts = data.conflicts || [];
@@ -594,6 +619,11 @@
     return `${d.stall || ""}${canteen ? " · " + canteen : ""}${fl ? " " + fl : ""}`;
   }
   const pickTimers = {};
+  // favTimers: { [dishId]: timeoutId } —— 收藏后的 5 秒撤销窗口，与「就这个」一致
+  const favTimers = {};
+  function clearFavTimer(id) {
+    if (favTimers[id]) { clearTimeout(favTimers[id]); delete favTimers[id]; }
+  }
 
   function recordPick(idx) {
     const card = state.lastCards[idx];
@@ -748,6 +778,8 @@
     if (e.target.closest('[data-action="compare"]')) { compareBoth(); return; }
     const nutri = e.target.closest('[data-action="nutri"]');
     if (nutri) { toggleNutrition(Number(nutri.dataset.idx), nutri); return; }
+    const favUndo = e.target.closest("[data-undo-fav]");
+    if (favUndo) { undoFav(Number(favUndo.dataset.undoFav)); return; }
     const undo = e.target.closest(".pick-undo");
     if (undo) { undoPick(Number(undo.dataset.undoIdx)); return; }
     const pick = e.target.closest('[data-action="pick"]');

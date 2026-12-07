@@ -106,7 +106,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-e" />
+  <link rel="stylesheet" href="styles.css?v=20261207-f" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -230,7 +230,7 @@
     <!-- 页脚 -->
     <footer class="foot reveal" style="--d:5">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261207-e</span></span>
+      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261207-f</span></span>
     </footer>
   </div>
 
@@ -300,28 +300,30 @@
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <div class="modal-head">
         <div>
-          <h2 id="helpTitle">吃嘛怎么用</h2>
-          <p>四步，十秒看完；不填偏好也能直接决定。</p>
+          <h2 id="helpTitle">四个按钮怎么用</h2>
+          <p>每个按钮长什么样、点了会发生什么。</p>
         </div>
         <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
       </div>
       <div class="modal-body">
-        <section class="field">
-          <h3>1 · 写下偏好</h3>
-          <p class="field-hint">一句话就行，比如「预算 15 元、不想吃辣」；也可以只点上面的快捷标签，或者什么都不填。</p>
-        </section>
-        <section class="field">
-          <h3>2 · 点「替我决定」</h3>
-          <p class="field-hint">从 2382 道真实菜品里选一道，卡片上写清价格、热量、档口和楼层。</p>
-        </section>
-        <section class="field">
-          <h3>3 · 就这个 / 收藏</h3>
-          <p class="field-hint">点「就这个」记为今天吃过，当天不再重复推荐，5 秒内可撤销；点「收藏」留到以后慢慢看。</p>
-        </section>
-        <section class="field">
-          <h3>4 · 食堂罗盘</h3>
-          <p class="field-hint">说一句离谱的话，转盘替你转到一个品类；同一句话当天结果固定。</p>
-        </section>
+        <ul class="help-list">
+          <li>
+            <span class="help-demo is-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>替我决定</span>
+            <p>不知道吃什么时点它，从 2382 道菜里选一道。</p>
+          </li>
+          <li>
+            <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg>试试新的</span>
+            <p>避开最近出现过的档口，换一批没吃过的。</p>
+          </li>
+          <li>
+            <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>就这个</span>
+            <p>记为今天吃过，当天不再重复推荐，5 秒内可撤销。</p>
+          </li>
+          <li>
+            <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>收藏</span>
+            <p>留到以后慢慢看；再点一次取消，同样可以撤销。</p>
+          </li>
+        </ul>
       </div>
       <div class="modal-foot">
         <button type="button" class="decide compact" data-close="1">知道了</button>
@@ -411,7 +413,7 @@
   <script src="data/ingredients.js?v=20261207-a" defer></script>
   <script src="ai.js?v=20261207-b" defer></script>
   <script src="api.js?v=20261113-wheel" defer></script>
-  <script src="app.js?v=20261207-e" defer></script>
+  <script src="app.js?v=20261207-f" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->
