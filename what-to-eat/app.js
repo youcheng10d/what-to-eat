@@ -911,10 +911,13 @@
       const calEl = cardEl && cardEl.querySelector(".cal-num");
       if (calEl) calEl.textContent = String(total);
     };
-    const local = window.AI.localNutrition(card.dish);
-    body.innerHTML = nutritionHTML(local);
+    // 构建期已预计算：直接渲染，不再等网络；否则先本地秒出、AI 后台校准
+    const pre = window.AI.preOf ? window.AI.preOf(card.dish) : null;
+    const first = pre || window.AI.localNutrition(card.dish);
+    body.innerHTML = nutritionHTML(first);
     body.dataset.filled = "1";
-    syncCardCal(local.total);
+    syncCardCal(first.total);
+    if (pre) return;
 
     if (!window.AI.enabled()) return;
     body.innerHTML += `<p class="nutri-refining"><i></i>AI 正在校准克数…</p>`;

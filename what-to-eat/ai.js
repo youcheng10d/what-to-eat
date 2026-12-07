@@ -250,6 +250,29 @@
     };
   }
 
+  // 构建期预计算结果：有就直接用，运行时不再联网（来源仍标 AI，因为克数是模型离线估的）
+  function preOf(dish) {
+    const pre = window.NUTRI_PRE;
+    const hit = pre && pre.v === 1 && pre.items && dish ? pre.items[dish.id] : null;
+    if (!hit || !Array.isArray(hit.items) || !hit.items.length) return null;
+    const calc = compute(hit.items);
+    if (!calc.rows.length) return null;
+    return {
+      source: "ai-pre",
+      items: hit.items,
+      rows: calc.rows,
+      total: calc.total,
+      protein: calc.protein,
+      fat: calc.fat,
+      carb: calc.carb,
+      missing: calc.missing,
+      menuCal: dish.cal || null,
+      delta: dish.cal ? calc.total - dish.cal : null,
+      agree: hit.agree,
+      of: hit.of,
+    };
+  }
+
   // 卡片、筛选、拆解共用同一个估算值：卡片上写的热量必须和「AI 拆解」算出来的对得上
   const calCache = new Map();
   function calOf(dish) {
@@ -257,6 +280,8 @@
     if (calCache.has(dish.id)) return calCache.get(dish.id);
     let v = Number(dish.cal) || 0;
     try {
+      const pre = preOf(dish);
+      if (pre && pre.total > 0) { calCache.set(dish.id, pre.total); return pre.total; }
       const est = localNutrition(dish).total;
       if (est > 0) v = est;
     } catch (e) { /* 成分表缺项时回落到数据里的品类值 */ }
@@ -267,6 +292,10 @@
   // —— 功能一：营养拆解 ——
   async function nutrition(dish, opts) {
     const force = opts && opts.force;
+    if (!force) {
+      const pre = preOf(dish);
+      if (pre) return pre; // 构建期已预计算：不联网，秒出
+    }
     const key = "n:" + dish.id;
     if (!force) {
       const hit = cacheGet("nutrition", key);
@@ -431,7 +460,7 @@
 
   window.AI = {
     enabled, config, setConfig,
-    compute, nutrition, localNutrition, localRecipe, calOf,
+    compute, nutrition, localNutrition, localRecipe, calOf, preOf,
     portrait, mappingFor,
     oracle, localOracle, hash, today,
   };
