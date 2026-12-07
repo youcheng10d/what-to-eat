@@ -135,17 +135,26 @@
   }
 
   // —— 收藏夹 ——
-  // 旧版本的撤销逻辑可能把同一道菜写两次（先撤销再收藏、再点撤销），
-  // 加载时统一去重：优先按菜品 id，其次按「菜名+档口+食堂」兜住数据换代后的旧条目
+  // 数据换代后旧收藏的 id 会失效：加载时按「菜名+档口」找回当前 id，并按同一组键去重，
+  // 这样旧收藏和新收藏不会变成两条，也不会出现「点了收藏却没真正存进去」。
   function normalizeFavorites(list) {
+    const all = (window.DB_REAL && window.DB_REAL.dishes) || [];
+    const byNameStall = new Map();
+    all.forEach((d) => { if (d && d.name) byNameStall.set(`${d.name}|${d.stall || ""}`, d); });
     const seen = new Map();
     (Array.isArray(list) ? list : []).forEach((f) => {
       if (!f || f.id == null) return;
-      // 旧数据里 id 可能被存成字符串，先统一成数字，否则和卡片上的数字 id 永远对不上，会重复收藏
-      const id = Number(f.id);
+      // 旧数据里 id 可能被存成字符串，先统一成数字
+      let id = Number(f.id);
       if (!Number.isFinite(id)) return;
+      const cur = byNameStall.get(`${f.name || ""}|${f.stall || ""}`);
+      if (cur) id = cur.id;
       const item = Object.assign({}, f, { id });
-      const key = `${item.name || ""}|${item.stall || ""}|${item.canteen || ""}`;
+      if (cur) {
+        item.canteen = item.canteen || cur.canteen || "";
+        item.price = item.price == null ? cur.price : item.price;
+      }
+      const key = `${item.name || ""}|${item.stall || ""}`;
       const prev = seen.get(key);
       if (!prev || (item.time || 0) >= (prev.time || 0)) seen.set(key, item);
     });
@@ -154,19 +163,24 @@
   function isFavorite(dishId) {
     return state.favorites.some((f) => f.id === dishId);
   }
+  // 同一道菜的兜底判断：id 对得上，或菜名+档口一致（数据换代后的旧 id 也能识别）
+  function matchesDish(f, dish) {
+    return f.id === dish.id || (f.name === dish.name && (f.stall || "") === (dish.stall || ""));
+  }
   function addFavorite(entry) {
     const dup = state.favorites.some((f) => f.id === entry.id
-      || (f.name === entry.name && (f.stall || "") === (entry.stall || "") && (f.canteen || "") === (entry.canteen || "")));
+      || (f.name === entry.name && (f.stall || "") === (entry.stall || "")));
     if (!dup) state.favorites.push(entry);
   }
   function toggleFavorite(dish) {
-    const idx = state.favorites.findIndex((f) => f.id === dish.id);
+    const idx = state.favorites.findIndex((f) => matchesDish(f, dish));
     if (idx >= 0) {
       const [removed] = state.favorites.splice(idx, 1);
       clearFavTimer(removed.id);
+      clearFavTimer(dish.id);
       saveJSON("wte.favorites", state.favorites);
       updateFavFab();
-      syncFavButton(removed.id);
+      syncFavButton(dish.id);
       // 取消收藏是破坏性操作：给 5 秒撤销窗口，而不是一步删干净
       toast(`已取消收藏 ${removed.name}`, {
         label: "撤销",
@@ -174,7 +188,7 @@
           addFavorite(removed);
           saveJSON("wte.favorites", state.favorites);
           updateFavFab();
-          syncFavButton(removed.id);
+          syncFavButton(dish.id);
           renderFavoritesPanel();
         },
       });
