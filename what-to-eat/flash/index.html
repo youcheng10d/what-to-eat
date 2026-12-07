@@ -108,7 +108,7 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-g" />
+  <link rel="stylesheet" href="styles.css?v=20261207-i" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -267,9 +267,12 @@
     <div class="modal-backdrop" data-close="1"></div>
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <div class="modal-head">
-        <div>
-          <h2 id="helpTitle">四个按钮怎么用</h2>
-          <p>每个按钮长什么样、点了会发生什么。</p>
+        <div class="help-head">
+          <span class="help-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></span>
+          <div>
+            <h2 id="helpTitle">四个按钮怎么用</h2>
+            <p>每个按钮长什么样、点了会发生什么。</p>
+          </div>
         </div>
         <button type="button" class="modal-x" data-close="1" aria-label="关闭">×</button>
       </div>
@@ -285,7 +288,7 @@
           </li>
           <li>
             <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>就这个</span>
-            <p>记为今天吃过，当天不再重复推荐，5 秒内可撤销。</p>
+            <p>记为今天吃过，当天不再重复推荐，5&nbsp;秒内可撤销。</p>
           </li>
           <li>
             <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>收藏</span>
