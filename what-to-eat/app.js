@@ -93,6 +93,8 @@
     // 最近 10 张卡的口味槽位（f=主角口味，e=是否换口味，s=是否强反差），用于欠账制探索
     flavorHistory: loadJSON("wte.flavorHistory", []),
     favorites: normalizeFavorites(loadJSON("wte.favorites", [])),
+    // 食记：每天点过的菜落一条，供「本周食记」「一周菜单」统计
+    diary: normalizeDiary(loadJSON("wte.diary", [])),
     eatenToday: loadJSON("wte.eatenToday", { date: "", ids: [] }),
     // 每道菜吃过几次：按钮上直接显示“吃过 n 次”，比“已记下”更能说明发生了什么
     dishCount: loadJSON("wte.dishCount", {}),
@@ -105,6 +107,56 @@
     if (JSON.stringify(raw) !== JSON.stringify(state.favorites)) saveJSON("wte.favorites", state.favorites);
   })();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // —— 食记 ——
+  function todayKey(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function diaryEntry(d) {
+    return {
+      date: todayKey(),
+      id: d.id,
+      name: d.name,
+      price: Number(d.price) || 0,
+      cal: window.AI && window.AI.calOf ? window.AI.calOf(d) : (Number(d.cal) || 0),
+      stall: d.stall || "",
+      category: d.category || "",
+      time: Date.now(),
+    };
+  }
+  // 老用户今天已经点过的菜补进食记，避免上线后「本周食记」空白
+  (() => {
+    const today = todayKey();
+    if (!state.eatenToday || state.eatenToday.date !== new Date().toDateString()) return;
+    if (!state.eatenToday.ids.length) return;
+    if (state.diary.some((x) => x && x.date === today)) return;
+    const all = (window.DB_REAL && window.DB_REAL.dishes) || [];
+    const byId = new Map(all.map((d) => [String(d.id), d]));
+    state.eatenToday.ids.forEach((id) => {
+      const d = byId.get(String(id));
+      if (!d) return;
+      state.diary.push(diaryEntry(d));
+    });
+    saveJSON("wte.diary", state.diary);
+  })();
+  function logDiary(d) {
+    if (!d) return;
+    state.diary.push(diaryEntry(d));
+    // 只留最近 400 条，避免 localStorage 无限膨胀
+    if (state.diary.length > 400) state.diary = state.diary.slice(-400);
+    saveJSON("wte.diary", state.diary);
+  }
+  function unlogDiary(d) {
+    if (!d) return;
+    const today = todayKey();
+    for (let i = state.diary.length - 1; i >= 0; i--) {
+      if (state.diary[i] && state.diary[i].id === d.id && state.diary[i].date === today) {
+        state.diary.splice(i, 1);
+        saveJSON("wte.diary", state.diary);
+        return;
+      }
+    }
+  }
 
   function loadJSON(key, fallback) {
     try {
@@ -162,6 +214,12 @@
   }
   function isFavorite(dishId) {
     return state.favorites.some((f) => f.id === dishId);
+  }
+  // 食记容错：旧数据/手改 localStorage 不能把整页带崩，只保留能用的条目
+  function normalizeDiary(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter((x) => x && x.date && x.name)
+      .slice(-400);
   }
   // 同一道菜的兜底判断：id 对得上，或菜名+档口一致（数据换代后的旧 id 也能识别）
   function matchesDish(f, dish) {
@@ -755,10 +813,9 @@
     if (favTimers[id]) { clearTimeout(favTimers[id]); delete favTimers[id]; }
   }
 
-  function recordPick(idx) {
-    const card = state.lastCards[idx];
-    if (!card || !card.dish) return;
-    const d = card.dish;
+  // 记录一次「今天吃了」：数据层独立出来，卡片、淘汰赛、一周菜单共用
+  function recordDish(d) {
+    if (!d) return;
     addEatenToday(d.id); // 今天吃过 → 自动排除
     const fb = state.feedback;
     if (!fb.stalls) fb.stalls = {};
@@ -775,6 +832,38 @@
     saveJSON("wte.feedback", fb);
     state.dishCount[d.id] = (state.dishCount[d.id] || 0) + 1;
     saveJSON("wte.dishCount", state.dishCount);
+    logDiary(d);
+  }
+  function undoDish(d) {
+    if (!d) return;
+    // 从"今天吃过"移除，恢复推荐资格
+    state.eatenToday.ids = state.eatenToday.ids.filter((id) => id !== d.id);
+    saveJSON("wte.eatenToday", state.eatenToday);
+    // 吃过的次数也要退回去，否则一次误点会永久抬高这道菜的计数
+    const left = Math.max(0, (state.dishCount[d.id] || 0) - 1);
+    state.dishCount[d.id] = left;
+    saveJSON("wte.dishCount", state.dishCount);
+    // 反馈权重同步回滚，否则误点一次会永久抬高档口/口味/品类偏好
+    const fb = state.feedback;
+    if (d.stall && fb.stalls) {
+      const leftStall = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
+      fb.stalls[d.stall] = leftStall;
+      if (leftStall === 0 && Array.isArray(fb.clickedStalls)) {
+        const si = fb.clickedStalls.indexOf(d.stall);
+        if (si >= 0) fb.clickedStalls.splice(si, 1);
+      }
+    }
+    const flavors = Array.isArray(d.flavors) ? d.flavors : (typeof d.flavors === "string" ? d.flavors.split("|") : []);
+    flavors.filter(Boolean).forEach((f) => { if (fb.flavors) fb.flavors[f] = Math.max(0, (fb.flavors[f] || 0) - 1); });
+    if (d.category && fb.categories) fb.categories[d.category] = Math.max(0, (fb.categories[d.category] || 0) - 1);
+    saveJSON("wte.feedback", fb);
+    unlogDiary(d);
+  }
+  function recordPick(idx) {
+    const card = state.lastCards[idx];
+    if (!card || !card.dish) return;
+    const d = card.dish;
+    recordDish(d);
     const times = state.dishCount[d.id];
     const btn = els.result.querySelector(`[data-action="pick"][data-idx="${idx}"]`);
     if (!btn) return;
@@ -798,28 +887,9 @@
   function undoPick(idx) {
     const card = state.lastCards[idx];
     if (!card || !card.dish) return;
-    // 从"今天吃过"移除，恢复推荐资格
-    state.eatenToday.ids = state.eatenToday.ids.filter((id) => id !== card.dish.id);
-    saveJSON("wte.eatenToday", state.eatenToday);
-    // 吃过的次数也要退回去，否则一次误点会永久抬高这道菜的计数
-    const left = Math.max(0, (state.dishCount[card.dish.id] || 0) - 1);
-    state.dishCount[card.dish.id] = left;
-    saveJSON("wte.dishCount", state.dishCount);
-    // 反馈权重同步回滚，否则误点一次会永久抬高档口/口味/品类偏好
     const d = card.dish;
-    const fb = state.feedback;
-    if (d.stall && fb.stalls) {
-      const leftStall = Math.max(0, (fb.stalls[d.stall] || 0) - 1);
-      fb.stalls[d.stall] = leftStall;
-      if (leftStall === 0 && Array.isArray(fb.clickedStalls)) {
-        const si = fb.clickedStalls.indexOf(d.stall);
-        if (si >= 0) fb.clickedStalls.splice(si, 1);
-      }
-    }
-    const flavors = Array.isArray(d.flavors) ? d.flavors : (typeof d.flavors === "string" ? d.flavors.split("|") : []);
-    flavors.filter(Boolean).forEach((f) => { if (fb.flavors) fb.flavors[f] = Math.max(0, (fb.flavors[f] || 0) - 1); });
-    if (d.category && fb.categories) fb.categories[d.category] = Math.max(0, (fb.categories[d.category] || 0) - 1);
-    saveJSON("wte.feedback", fb);
+    undoDish(d);
+    const left = Math.max(0, state.dishCount[d.id] || 0);
     // 取消 5 秒倒计时
     if (pickTimers[idx]) { clearTimeout(pickTimers[idx]); delete pickTimers[idx]; }
     // 恢复按钮
@@ -1865,6 +1935,36 @@
     if (e.key !== "Escape") return;
     if (!els.favPanel.hidden) closeFavPanel();
   });
+
+  // —— 给 features/ 下的实验功能提供稳定接口（只读为主，避免互相耦合） ——
+  window.CHIMA_APP = {
+    cards: () => state.lastCards,
+    favorites: () => state.favorites.slice(),
+    diary: () => state.diary.slice(),
+    profile: () => state.profile,
+    eatenToday: () => state.eatenToday,
+    dishCount: () => state.dishCount,
+    context: () => ({
+      profile: state.profile,
+      feedback: state.feedback,
+      recentStalls: state.recentStalls,
+      flavorHistory: state.flavorHistory,
+      excludeIds: state.eatenToday.ids.slice(),
+    }),
+    recommend: (opts) => window.API.recommend(opts || {}),
+    calOf: (dish) => (window.AI && window.AI.calOf ? window.AI.calOf(dish) : (Number(dish && dish.cal) || 0)),
+    pickDish: recordDish,
+    unpickDish: undoDish,
+    toggleFavorite,
+    isFavorite,
+    toast,
+    openModal,
+    closeModal,
+    icon,
+    stallLine,
+    esc: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
+    data: () => window.DB_REAL,
+  };
 
   initHeader();
   initDraft();

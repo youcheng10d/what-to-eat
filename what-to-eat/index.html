@@ -106,7 +106,11 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261207-o" />
+  <link rel="stylesheet" href="styles.css?v=20261212-b" />
+  <link rel="stylesheet" href="features/pk.css?v=20261212-b" />
+  <link rel="stylesheet" href="features/diary.css?v=20261212-b" />
+  <link rel="stylesheet" href="features/menu.css?v=20261212-b" />
+  <link rel="stylesheet" href="features/nearby.css?v=20261212-b" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -139,6 +143,14 @@
     <nav class="mode-tabs reveal" style="--d:2" role="tablist" aria-label="推荐引擎">
       <button type="button" class="mode-tab is-on" data-mode="normal" role="tab" id="tabNormal" aria-controls="normalView" aria-selected="true">正经推荐</button>
       <button type="button" class="mode-tab" data-mode="oracle" role="tab" id="tabOracle" aria-controls="oracleView" aria-selected="false">食堂罗盘</button>
+    </nav>
+
+    <!-- 实验功能入口：淘汰赛 / 本周食记 / 一周菜单 / 周边美食 -->
+    <nav class="feature-bar reveal" style="--d:2" aria-label="更多玩法">
+      <button type="button" class="feature-chip" id="featPkBtn"><span aria-hidden="true">⚔️</span>淘汰赛</button>
+      <button type="button" class="feature-chip" id="featDiaryBtn"><span aria-hidden="true">📒</span>本周食记</button>
+      <button type="button" class="feature-chip" id="featMenuBtn"><span aria-hidden="true">🗓️</span>一周菜单</button>
+      <button type="button" class="feature-chip" id="featNearbyBtn"><span aria-hidden="true">📍</span>周边美食</button>
     </nav>
 
     <div id="normalView" role="tabpanel" aria-labelledby="tabNormal">
@@ -232,7 +244,7 @@
     <!-- 页脚 -->
     <footer class="foot reveal" style="--d:5">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261207-o</span></span>
+      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261212-b</span></span>
     </footer>
   </div>
 
@@ -427,7 +439,11 @@
   <script src="data/ingredients.js?v=20261207-n" defer></script>
   <script src="ai.js?v=20261207-n" defer></script>
   <script src="api.js?v=20261113-wheel" defer></script>
-  <script src="app.js?v=20261207-n" defer></script>
+  <script src="app.js?v=20261212-b" defer></script>
+  <script src="features/pk.js?v=20261212-b" defer></script>
+  <script src="features/diary.js?v=20261212-b" defer></script>
+  <script src="features/menu.js?v=20261212-b" defer></script>
+  <script src="features/nearby.js?v=20261212-b" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->

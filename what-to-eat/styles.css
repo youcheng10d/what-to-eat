@@ -759,6 +759,35 @@ body.modal-open { overflow: hidden; }
 }
 .mode-tab:active { transform: scale(0.97); }
 
+/* —— 实验功能入口：横向滚动的胶囊条 —— */
+.feature-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+}
+.feature-bar::-webkit-scrollbar { display: none; }
+.feature-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text-sub);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s, transform 0.15s;
+}
+.feature-chip:hover { border-color: var(--primary); color: var(--primary); background: #fef0e6; }
+.feature-chip:active { transform: scale(0.96); }
+
 /* —— 拍照入口 —— */
 .pref-foot-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .pref-foot-row .ghost-btn.compact { padding-left: 12px; padding-right: 12px; }

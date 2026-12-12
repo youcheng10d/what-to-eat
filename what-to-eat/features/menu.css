@@ -1,0 +1,235 @@
+/* menu.css — 一周菜单：周一到周五午餐排菜，沿用暖色变量 */
+
+/* —— 轻量 loading —— */
+.menu-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, #fff8ef, #ffeedd);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  color: var(--text-sub);
+}
+.menu-spin {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(194, 65, 12, 0.25);
+  border-top-color: var(--primary);
+  animation: menu-spin 0.8s linear infinite;
+}
+@keyframes menu-spin { to { transform: rotate(360deg); } }
+.menu-loading-text { font-weight: 600; color: var(--text); }
+.menu-bar {
+  flex: 1 1 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(194, 65, 12, 0.14);
+  overflow: hidden;
+}
+.menu-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f76707, #e8590c);
+  transition: width 0.25s ease;
+}
+
+/* —— 骨架行，避免等待时整块空白 —— */
+.menu-skeleton { display: flex; flex-direction: column; gap: 10px; }
+.menu-skel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border);
+  background: #fffdf9;
+}
+.menu-skel-row span {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f3e3ce, #fbf0e2, #f3e3ce);
+  background-size: 200% 100%;
+  animation: menu-shimmer 1.2s ease-in-out infinite;
+}
+.menu-skel-row span:last-child { width: 55%; }
+@keyframes menu-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* —— 每天一行 —— */
+.menu-list { display: flex; flex-direction: column; gap: 10px; }
+.menu-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  grid-template-areas: "day dish pick";
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: linear-gradient(135deg, #fffdf9, #fff6ea);
+  box-shadow: var(--sh-sm);
+}
+.menu-row.is-picked {
+  border-color: rgba(47, 158, 68, 0.35);
+  background: linear-gradient(135deg, #fbfff8, #f1fbf0);
+}
+.menu-day {
+  grid-area: day;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--primary);
+}
+.menu-day b { font-size: 13.5px; font-weight: 700; letter-spacing: 0.5px; }
+.menu-day small { font-size: 10.5px; color: var(--text-sub); }
+.menu-dish {
+  grid-area: dish;
+  min-width: 0;
+}
+.menu-dish-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.menu-dish-name.menu-none { font-size: 13px; font-weight: 600; color: var(--text-sub); }
+.menu-dish-stall {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-sub);
+  overflow-wrap: anywhere;
+}
+.menu-dish-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+}
+.menu-price { color: var(--accent); font-weight: 700; }
+.menu-cal { color: var(--text-sub); }
+.menu-pick {
+  grid-area: pick;
+  min-width: 58px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(194, 65, 12, 0.35);
+  background: #fff;
+  color: var(--primary);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.16s;
+}
+.menu-pick:hover { background: #fff5ea; }
+.menu-pick:active { transform: scale(0.96); }
+.menu-pick[disabled] {
+  border-color: rgba(47, 158, 68, 0.35);
+  color: var(--success);
+  background: #f3fbf1;
+  cursor: default;
+}
+.menu-row-empty { opacity: 0.75; }
+
+/* —— 汇总 —— */
+.menu-sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, #fff2e2, #ffe6cd);
+  border: 1px solid rgba(194, 65, 12, 0.16);
+}
+.menu-sum-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  text-align: center;
+}
+.menu-sum-k { font-size: 11.5px; color: var(--text-sub); }
+.menu-sum-v {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+
+/* —— 操作按钮 —— */
+.menu-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.menu-btn {
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.16s;
+}
+.menu-btn:active { transform: scale(0.975); }
+.menu-btn-ghost {
+  border: 1.5px solid var(--border);
+  background: #fff;
+  color: #6b4f3a;
+}
+.menu-btn-ghost:hover { background: #fffaf3; }
+.menu-btn-primary {
+  border: none;
+  background: linear-gradient(135deg, #f76707, #e8590c);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(232, 89, 12, 0.24);
+}
+.menu-foot {
+  font-size: 11.5px;
+  color: var(--text-sub);
+  text-align: center;
+}
+
+/* —— 窄屏：320 / 390 都不能横向溢出 —— */
+@media (max-width: 360px) {
+  .menu-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-areas:
+      "day dish"
+      "pick pick";
+    row-gap: 8px;
+  }
+  .menu-pick { width: 100%; }
+  .menu-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 8px; }
+  .menu-sum-v { font-size: 13px; }
+  .menu-btn { font-size: 14px; }
+}
+
+/* —— 尊重减少动效 —— */
+@media (prefers-reduced-motion: reduce) {
+  .menu-spin { animation: none; border-top-color: var(--primary); }
+  .menu-skel-row span { animation: none; }
+  .menu-bar i, .menu-pick, .menu-btn { transition: none; }
+  .menu-pick:active, .menu-btn:active { transform: none; }
+}
