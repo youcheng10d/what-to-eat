@@ -10,7 +10,8 @@
   let modal = null;      // 弹窗根节点
   let bodyEl = null;     // .menu-body
   let entry = null;      // openModal 返回的句柄
-  let rows = [];         // [{ day, dish, picked }]
+  let rows = [];         // [{ day, dish, reason, picked }]
+  let activeIdx = 0;     // 当前展开的日期签
   let busy = false;      // 正在生成，防抖
   let lastAt = "";       // 上次生成时间
 
@@ -33,6 +34,10 @@
   function esc(s) {
     const a = api();
     return a && a.esc ? a.esc(s) : String(s == null ? "" : s);
+  }
+  function stallOf(d) {
+    const a = api();
+    return a && a.stallLine ? a.stallLine(d) : (d.stall || "");
   }
 
   // —— 弹窗骨架：沿用全局 modal 样式，动态挂到 body ——
@@ -57,10 +62,15 @@
     document.body.appendChild(modal);
     bodyEl = modal.querySelector(".menu-body");
 
-    // 点击代理：关闭 / 换一版 / 保存 / 就它
+    // 点击代理：关闭 / 切日期 / 换一版 / 按这周吃 / 就它
     modal.addEventListener("click", (ev) => {
       if (ev.target.closest("[data-close]")) {
         close();
+        return;
+      }
+      const tab = ev.target.closest("[data-day]");
+      if (tab) {
+        selectDay(Number(tab.dataset.day));
         return;
       }
       const pickBtn = ev.target.closest("[data-pick]");
@@ -82,8 +92,8 @@
   function open() {
     buildModal();
     if (!entry || entry.closed) entry = api().openModal(modal);
-    if (rows.length && !busy) {
-      renderRows();
+    if (rows.length === DAYS.length && !busy) {
+      render();
     } else if (!busy) {
       generate([]);
     }
@@ -107,7 +117,9 @@
         });
         const card = res && res.data && res.data.cards && res.data.cards[0];
         const dish = card && card.dish;
-        if (dish && dish.id != null && !excludeIds.has(dish.id)) return dish;
+        if (dish && dish.id != null && !excludeIds.has(dish.id)) {
+          return { dish, reason: (card && card.reason) || "" };
+        }
       } catch (err) {
         // 单次失败交给下一次尝试；两次都失败则这一天留空
       }
@@ -127,15 +139,20 @@
     try {
       const ctx = a.context();
       for (let i = 0; i < DAYS.length; i++) {
-        const dish = await fetchOne(ctx, excludeIds);
-        if (dish) excludeIds.add(dish.id);
-        rows.push({ day: DAYS[i], dish: dish || null, picked: false });
+        const hit = await fetchOne(ctx, excludeIds);
+        if (hit) excludeIds.add(hit.dish.id);
+        rows.push({
+          day: DAYS[i],
+          dish: (hit && hit.dish) || null,
+          reason: (hit && hit.reason) || "",
+          picked: false,
+        });
         renderLoading(i + 1);
       }
       lastAt = new Date().toLocaleString("zh-CN", { hour12: false });
     } finally {
       busy = false;
-      renderRows();
+      render();
     }
   }
 
@@ -149,65 +166,121 @@
         <span class="menu-loading-text">正在排菜 ${Math.min(done, DAYS.length)}/${DAYS.length}…</span>
         <span class="menu-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
       </div>
-      <div class="menu-skeleton" aria-hidden="true">
-        ${DAYS.map(() => `<div class="menu-skel-row"><span></span><span></span></div>`).join("")}
+      <div class="menu-paper menu-paper-skel" aria-hidden="true">
+        <div class="menu-skeleton">
+          <span></span><span></span><span></span><span></span>
+        </div>
       </div>`;
   }
 
-  // —— 渲染：每天一行 + 汇总 + 操作 ——
-  function renderRows() {
-    if (!bodyEl) return;
-    const list = rows
+  // —— 渲染：日期签 ——
+  function tabsHTML() {
+    return rows
       .map((row, i) => {
-        if (!row.dish) {
-          return `
-            <div class="menu-row menu-row-empty">
-              <div class="menu-day"><b>${row.day}</b><small>午餐</small></div>
-              <div class="menu-dish"><p class="menu-dish-name menu-none">这天没排到，换一版试试</p></div>
-            </div>`;
-        }
-        const d = row.dish;
-        const a = api();
-        const stall = a && a.stallLine ? a.stallLine(d) : (d.stall || "");
+        const on = i === activeIdx;
         return `
-          <div class="menu-row${row.picked ? " is-picked" : ""}">
-            <div class="menu-day"><b>${row.day}</b><small>午餐</small></div>
-            <div class="menu-dish">
-              <p class="menu-dish-name">${esc(d.name)}</p>
-              <p class="menu-dish-stall">${esc(stall)}</p>
-              <p class="menu-dish-meta"><span class="menu-price">${money(d.price)}</span><span class="menu-cal">${kcal(dishCal(d))}</span></p>
-            </div>
-            <button type="button" class="menu-pick" data-pick="${i}"${row.picked ? " disabled" : ""}>${row.picked ? "已记下" : "就它"}</button>
-          </div>`;
+          <button type="button" class="menu-tab${on ? " is-on" : ""}${row.picked ? " is-picked" : ""}"
+                  data-day="${i}" role="tab" aria-selected="${on ? "true" : "false"}"
+                  aria-controls="menuCard" id="menuTab${i}">
+            <span class="menu-tab-day">${row.day}</span>
+            <span class="menu-tab-mark">${row.dish ? money(row.dish.price) : "—"}</span>
+          </button>`;
       })
       .join("");
+  }
 
-    const pickedDishes = rows.filter((r) => r.dish).map((r) => r.dish);
-    const totalPrice = pickedDishes.reduce((s, d) => s + (Number(d.price) || 0), 0);
-    const totalCal = pickedDishes.reduce((s, d) => s + dishCal(d), 0);
-    const stalls = new Set(pickedDishes.map((d) => d.stall).filter(Boolean));
+  // —— 渲染：选中日主卡 ——
+  function cardHTML(i) {
+    const row = rows[i];
+    if (!row) return "";
+    if (!row.dish) {
+      return `
+        <article class="menu-card is-empty">
+          <div class="menu-card-top">
+            <span class="menu-card-k">${row.day} · 午餐</span>
+            <span class="menu-card-no">0${i + 1}</span>
+          </div>
+          <p class="menu-card-empty">这天没排到菜，点「换一版」重新排一遍。</p>
+        </article>`;
+    }
+    const d = row.dish;
+    const stall = stallOf(d);
+    return `
+      <article class="menu-card${row.picked ? " is-picked" : ""}" aria-labelledby="menuTab${i}">
+        <div class="menu-card-top">
+          <span class="menu-card-k">${row.day} · 午餐</span>
+          <span class="menu-card-no">0${i + 1}</span>
+        </div>
+        <h3 class="menu-card-name">${esc(d.name)}</h3>
+        ${stall ? `<p class="menu-card-stall">${esc(stall)}</p>` : ""}
+        ${row.reason ? `<p class="menu-card-reason">${esc(row.reason)}</p>` : ""}
+        <div class="menu-card-foot">
+          <span class="menu-card-price">${money(d.price)}</span>
+          <span class="menu-card-cal">${kcal(dishCal(d))}</span>
+          <button type="button" class="menu-pick" data-pick="${i}"${row.picked ? " disabled" : ""}>${row.picked ? "已记下" : "就它"}</button>
+        </div>
+      </article>`;
+  }
 
+  // —— 渲染：本周预算票据条 ——
+  function ticketHTML() {
+    const dishes = rows.filter((r) => r.dish).map((r) => r.dish);
+    const totalPrice = dishes.reduce((s, d) => s + (Number(d.price) || 0), 0);
+    const totalCal = dishes.reduce((s, d) => s + dishCal(d), 0);
+    const stalls = new Set(dishes.map((d) => d.stall).filter(Boolean));
+    return `
+      <div class="menu-ticket" role="group" aria-label="本周预算">
+        <span class="menu-ticket-k">本周预算</span>
+        <div class="menu-ticket-cells">
+          <div class="menu-ticket-cell">
+            <span>总价</span>
+            <b id="menuTotalPrice">${money(totalPrice)}</b>
+          </div>
+          <div class="menu-ticket-cell">
+            <span>总热量</span>
+            <b id="menuTotalCal">${totalCal > 0 ? Math.round(totalCal) + " kcal" : "—"}</b>
+          </div>
+          <div class="menu-ticket-cell">
+            <span>档口</span>
+            <b id="menuStalls">${stalls.size} 个</b>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // —— 渲染：整页 ——
+  function render() {
+    if (!bodyEl) return;
+    if (activeIdx >= rows.length) activeIdx = 0;
     bodyEl.innerHTML = `
-      <div class="menu-list">${list}</div>
-      <div class="menu-sum" role="group" aria-label="本周汇总">
-        <div class="menu-sum-item">
-          <span class="menu-sum-k">总花费</span>
-          <span class="menu-sum-v" id="menuTotalPrice">${money(totalPrice)}</span>
+      <div class="menu-paper">
+        <div class="menu-tabs" role="tablist" aria-label="周一到周五">${tabsHTML()}</div>
+        <div class="menu-card-slot" id="menuCard" role="tabpanel" aria-labelledby="menuTab${activeIdx}">
+          ${cardHTML(activeIdx)}
         </div>
-        <div class="menu-sum-item">
-          <span class="menu-sum-k">总热量</span>
-          <span class="menu-sum-v" id="menuTotalCal">${totalCal > 0 ? Math.round(totalCal) + " kcal" : "—"}</span>
+        ${ticketHTML()}
+        <div class="menu-actions">
+          <button type="button" class="menu-btn menu-btn-ghost" data-act="reroll">换一版</button>
+          <button type="button" class="menu-btn menu-btn-primary" data-act="save">按这周吃</button>
         </div>
-        <div class="menu-sum-item">
-          <span class="menu-sum-k">档口数</span>
-          <span class="menu-sum-v" id="menuStalls">${stalls.size} 个</span>
-        </div>
-      </div>
-      <div class="menu-actions">
-        <button type="button" class="menu-btn menu-btn-ghost" data-act="reroll">换一版</button>
-        <button type="button" class="menu-btn menu-btn-primary" data-act="save">按这周吃</button>
-      </div>
-      <p class="menu-foot">${lastAt ? "生成于 " + esc(lastAt) + "，仅供排菜参考。" : "点「换一版」可以重新排。"}</p>`;
+        <p class="menu-foot">${lastAt ? "生成于 " + esc(lastAt) + "，仅供排菜参考。" : "点「换一版」可以重新排。"}</p>
+      </div>`;
+  }
+
+  // —— 切日期：只换主卡，日期签不动 ——
+  function selectDay(i) {
+    if (!bodyEl || !rows[i] || i === activeIdx) return;
+    activeIdx = i;
+    bodyEl.querySelectorAll(".menu-tab").forEach((tab, k) => {
+      const on = k === i;
+      tab.classList.toggle("is-on", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    const slot = bodyEl.querySelector("#menuCard");
+    if (slot) {
+      slot.setAttribute("aria-labelledby", "menuTab" + i);
+      slot.innerHTML = cardHTML(i);
+    }
   }
 
   // —— 「就它」：记进今天吃过 ——
@@ -216,13 +289,10 @@
     if (!row || !row.dish || row.picked || !api()) return;
     api().pickDish(row.dish);
     row.picked = true;
-    const btn = bodyEl && bodyEl.querySelector(`[data-pick="${idx}"]`);
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = "已记下";
-      const card = btn.closest(".menu-row");
-      if (card) card.classList.add("is-picked");
-    }
+    const tab = bodyEl && bodyEl.querySelector(`[data-day="${idx}"]`);
+    if (tab) tab.classList.add("is-picked");
+    const slot = bodyEl && bodyEl.querySelector("#menuCard");
+    if (slot && idx === activeIdx) slot.innerHTML = cardHTML(idx);
     api().toast(`「${row.dish.name}」已记进今天`);
   }
 

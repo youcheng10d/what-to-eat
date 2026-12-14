@@ -16,17 +16,47 @@
   vertical-align: 1px;
 }
 
-/* —— 定位区 —— */
-.nearby-actions { display: flex; flex-direction: column; gap: 8px; }
+/* —— 起点 / 定位区 —— */
+.nearby-actions { display: flex; flex-direction: column; gap: 6px; }
 
-.nearby-locate {
+.nearby-origin-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a5300;
+}
+
+.nearby-origin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.nearby-chip {
+  flex: 1 1 auto;
   min-height: 44px;
-  border-color: #f3c9a3;
-  background: linear-gradient(180deg, #fff8f0, #ffeedd);
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: #fffdf9;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.nearby-chip:hover:not(:disabled) { border-color: #f3c9a3; background: #fff4e8; }
+.nearby-chip.is-on {
+  border-color: var(--primary);
+  background: linear-gradient(180deg, #fff8f0, #ffe9d5);
   color: var(--primary);
 }
-.nearby-locate:hover:not(:disabled) { background: #ffe9d5; }
-.nearby-locate:disabled { opacity: 0.7; cursor: default; }
+.nearby-chip:disabled { opacity: 0.7; cursor: default; }
+
+.nearby-locate { border-color: #f3c9a3; color: var(--primary); }
 
 .nearby-status {
   margin: 0;
@@ -192,7 +222,7 @@
 @media (prefers-reduced-motion: reduce) {
   .nearby-item,
   .nearby-map,
-  .nearby-locate,
+  .nearby-chip,
   .nearby-status {
     transition: none;
   }

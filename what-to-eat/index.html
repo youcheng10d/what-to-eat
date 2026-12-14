@@ -106,11 +106,11 @@
     }
   </style>
   <noscript><style>.boot { display: none !important; } body.is-booting { overflow: auto; }</style></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261212-b" />
-  <link rel="stylesheet" href="features/pk.css?v=20261212-b" />
-  <link rel="stylesheet" href="features/diary.css?v=20261212-b" />
-  <link rel="stylesheet" href="features/menu.css?v=20261212-b" />
-  <link rel="stylesheet" href="features/nearby.css?v=20261212-b" />
+  <link rel="stylesheet" href="styles.css?v=20261214-a" />
+  <link rel="stylesheet" href="features/pk.css?v=20261214-a" />
+  <link rel="stylesheet" href="features/diary.css?v=20261214-a" />
+  <link rel="stylesheet" href="features/menu.css?v=20261214-a" />
+  <link rel="stylesheet" href="features/nearby.css?v=20261214-a" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -139,18 +139,10 @@
       <img src="assets/hero.jpg" alt="食堂美食插画：盖饭、牛肉面、小炒与轻食沙拉" onerror="this.parentElement.classList.add('noimg')" />
     </figure>
 
-    <!-- 双引擎切换：正经推荐 / 食堂罗盘 -->
-    <nav class="mode-tabs reveal" style="--d:2" role="tablist" aria-label="推荐引擎">
-      <button type="button" class="mode-tab is-on" data-mode="normal" role="tab" id="tabNormal" aria-controls="normalView" aria-selected="true">正经推荐</button>
-      <button type="button" class="mode-tab" data-mode="oracle" role="tab" id="tabOracle" aria-controls="oracleView" aria-selected="false">食堂罗盘</button>
-    </nav>
-
-    <!-- 实验功能入口：淘汰赛 / 本周食记 / 一周菜单 / 周边美食 -->
-    <nav class="feature-bar reveal" style="--d:2" aria-label="更多玩法">
-      <button type="button" class="feature-chip" id="featPkBtn"><span aria-hidden="true">⚔️</span>淘汰赛</button>
-      <button type="button" class="feature-chip" id="featDiaryBtn"><span aria-hidden="true">📒</span>本周食记</button>
-      <button type="button" class="feature-chip" id="featMenuBtn"><span aria-hidden="true">🗓️</span>一周菜单</button>
-      <button type="button" class="feature-chip" id="featNearbyBtn"><span aria-hidden="true">📍</span>周边美食</button>
+    <!-- 双页切换：推荐页 / 探索页 -->
+    <nav class="mode-tabs reveal" style="--d:2" role="tablist" aria-label="页面切换">
+      <button type="button" class="mode-tab is-on" data-mode="normal" role="tab" id="tabNormal" aria-controls="normalView" aria-selected="true">推荐页</button>
+      <button type="button" class="mode-tab" data-mode="explore" role="tab" id="tabExplore" aria-controls="exploreView" aria-selected="false">探索页</button>
     </nav>
 
     <div id="normalView" role="tabpanel" aria-labelledby="tabNormal">
@@ -202,8 +194,44 @@
       </section>
     </div>
 
-    <!-- 食堂罗盘：和正经推荐完全分开的第二个引擎 -->
-    <section id="oracleView" class="oracle-view" role="tabpanel" aria-labelledby="tabOracle" hidden>
+    <!-- 探索页：五种玩法入口 -->
+    <section id="exploreView" class="explore-view" role="tabpanel" aria-labelledby="tabExplore" hidden>
+      <header class="explore-head">
+        <h2>探索吃法</h2>
+        <p>不想按常规推荐时，换一种方式决定。</p>
+      </header>
+      <div class="explore-grid">
+        <button type="button" class="explore-card explore-card-wide" id="featOracleBtn">
+          <span class="explore-icon" aria-hidden="true">🧭</span>
+          <span class="explore-text"><b>食堂罗盘</b><small>说一句离谱的话，让它替你抽一道菜</small></span>
+          <span class="explore-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="explore-card" id="featPkBtn">
+          <span class="explore-icon" aria-hidden="true">⚔️</span>
+          <span class="explore-text"><b>淘汰赛</b><small>随机抽签，一路打到冠军</small></span>
+          <span class="explore-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="explore-card" id="featDiaryBtn">
+          <span class="explore-icon" aria-hidden="true">📒</span>
+          <span class="explore-text"><b>本周食记</b><small>吃了什么、花了多少</small></span>
+          <span class="explore-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="explore-card" id="featMenuBtn">
+          <span class="explore-icon" aria-hidden="true">🗓️</span>
+          <span class="explore-text"><b>一周菜单</b><small>一次排好五天午餐</small></span>
+          <span class="explore-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="explore-card" id="featNearbyBtn">
+          <span class="explore-icon" aria-hidden="true">📍</span>
+          <span class="explore-text"><b>周边美食</b><small>按你的位置看看附近</small></span>
+          <span class="explore-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 食堂罗盘：从探索页进入的子页 -->
+    <section id="oracleView" class="oracle-view" role="tabpanel" aria-labelledby="tabExplore" hidden>
+      <button type="button" id="oracleBack" class="ghost-btn compact oracle-back">← 返回探索</button>
       <p class="oracle-lead">说一句离谱的，罗盘替你转。<br /><small>同一句话，今天抽到的菜是固定的 —— 这不是玄学，是 seed。</small></p>
       <div class="oracle-input">
         <input id="oracleText" type="text" maxlength="60" placeholder="高数要挂了 / 月底只剩十块钱" />
@@ -244,7 +272,7 @@
     <!-- 页脚 -->
     <footer class="foot reveal" style="--d:5">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261212-b</span></span>
+      <span>数据来自汇百味 + 北山苑餐厅菜单与线下档口实拍（<b id="dishTotal">2382</b> 道） · <button type="button" class="foot-link" id="aiBtn">AI 服务</button> · <span class="build-tag">v20261214-a</span></span>
     </footer>
   </div>
 
@@ -341,7 +369,7 @@
           </li>
           <li>
             <span class="help-demo"><span class="help-emoji" aria-hidden="true">⭐</span>AI计算热量</span>
-            <p>点卡片里的热量数字，查看这道菜的算法拆解，AI 会校准克数和总卡路里。</p>
+            <p>点卡片里的热量数字，看算法拆解与克数校准。</p>
           </li>
           <li>
             <span class="help-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>换一个</span>
@@ -349,7 +377,11 @@
           </li>
           <li>
             <span class="help-demo"><span class="help-emoji" aria-hidden="true">🧭</span>食堂罗盘</span>
-            <p>说一句离谱的话（比如「高数要挂了」），罗盘用它抽一道菜；同一句话当天结果固定。</p>
+            <p>说一句离谱的话（比如「高数要挂了」），罗盘就用它抽一道菜；同一句话当天结果固定。</p>
+          </li>
+          <li>
+            <span class="help-demo"><span class="help-emoji" aria-hidden="true">🧩</span>探索页</span>
+            <p>淘汰赛、本周食记、一周菜单、周边美食都在这里。</p>
           </li>
         </ul>
       </div>
@@ -439,11 +471,11 @@
   <script src="data/ingredients.js?v=20261207-n" defer></script>
   <script src="ai.js?v=20261207-n" defer></script>
   <script src="api.js?v=20261113-wheel" defer></script>
-  <script src="app.js?v=20261212-b" defer></script>
-  <script src="features/pk.js?v=20261212-b" defer></script>
-  <script src="features/diary.js?v=20261212-b" defer></script>
-  <script src="features/menu.js?v=20261212-b" defer></script>
-  <script src="features/nearby.js?v=20261212-b" defer></script>
+  <script src="app.js?v=20261214-a" defer></script>
+  <script src="features/pk.js?v=20261214-a" defer></script>
+  <script src="features/diary.js?v=20261214-a" defer></script>
+  <script src="features/menu.js?v=20261214-a" defer></script>
+  <script src="features/nearby.js?v=20261214-a" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->

@@ -442,18 +442,18 @@ body.modal-open { overflow: hidden; }
   box-shadow: inset 0 0 0 1px rgba(194, 65, 12, 0.14);
 }
 .help-emblem svg { width: 22px; height: 22px; }
-.help-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.help-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .help-list li {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-radius: 14px;
   background: #fffaf3;
   border: 1px solid rgba(120, 80, 40, 0.10);
 }
-.help-list li p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--text-sub); }
+.help-list li p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-sub); }
 .help-demo {
   justify-self: start;
   display: inline-flex;
@@ -759,34 +759,46 @@ body.modal-open { overflow: hidden; }
 }
 .mode-tab:active { transform: scale(0.97); }
 
-/* —— 实验功能入口：横向滚动的胶囊条 —— */
-.feature-bar {
+/* —— 探索页：玩法卡片 —— */
+.explore-view { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+.explore-head h2 { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: 1px; }
+.explore-head p { margin-top: 4px; font-size: 13px; color: var(--text-sub); }
+.explore-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.explore-card {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px;
-  scrollbar-width: none;
-}
-.feature-bar::-webkit-scrollbar { display: none; }
-.feature-chip {
-  flex: none;
-  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
+  gap: 10px;
+  min-height: 78px;
+  padding: 13px 12px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.85);
-  color: var(--text-sub);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--text);
+  text-align: left;
+  box-shadow: var(--sh-sm);
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s, color 0.15s, transform 0.15s;
+  transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
 }
-.feature-chip:hover { border-color: var(--primary); color: var(--primary); background: #fef0e6; }
-.feature-chip:active { transform: scale(0.96); }
+.explore-card:hover { border-color: var(--primary); box-shadow: var(--sh-md); transform: translateY(-1px); }
+.explore-card:active { transform: scale(0.975); }
+.explore-card-wide { grid-column: 1 / -1; }
+.explore-icon {
+  flex: none;
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  display: grid; place-items: center;
+  font-size: 22px;
+  background: linear-gradient(135deg, #fff5ea, #ffe6cf);
+}
+.explore-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.explore-text b { font-size: 15px; }
+.explore-text small { font-size: 11.5px; line-height: 1.45; color: var(--text-sub); }
+.explore-arrow { margin-left: auto; flex: none; color: var(--text-sub); font-size: 16px; }
+.oracle-back { align-self: flex-start; }
+@media (max-width: 360px) {
+  .explore-grid { grid-template-columns: 1fr; }
+  .explore-card-wide { grid-column: auto; }
+}
 
 /* —— 拍照入口 —— */
 .pref-foot-row { display: flex; flex-wrap: wrap; gap: 6px; }

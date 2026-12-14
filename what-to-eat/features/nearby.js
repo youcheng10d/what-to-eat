@@ -8,7 +8,10 @@
 
   // 校园锚点：高德 POI「重庆城市科技学院永川校区」中心点（永川区光彩大道 368 号）
   const CAMPUS = { label: "校门（光彩大道368号）", lng: 105.889131, lat: 29.39391 };
+  // 三期商业街锚点：三期那几家店的坐标均值，同样是内置坐标，选它不需要任何权限
+  const STREET = { label: "三期商业街", lng: 105.889115, lat: 29.396066 };
   const WALK_M_PER_MIN = 75; // 步行约 75 米/分钟，用于换算步行分钟
+  const GEO_TIMEOUT_MS = 6000; // 6 秒兜底：个别环境下 getCurrentPosition 既不回调也不抛错
 
   // 字段：名称 / 品类 / 人均（元，null=未知）/ 高德评分（5 分制，null=无）/ 坐标 / 位置备注
   // 坐标与人均、评分取自高德公开 POI 检索结果（2026-12 快照），distance 与步行分钟由 Haversine 现场算。
@@ -96,11 +99,23 @@
     return `https://uri.amap.com/marker?position=${p.lng},${p.lat}&name=${encodeURIComponent(p.name)}`;
   }
 
+  // file:// 直接打开的离线单文件：定位在这种环境里几乎必然失败，先判断再决定要不要申请
+  function isFileProtocol() {
+    try {
+      return location.protocol === "file:";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  const BTN_IDLE = "📍 我的位置";
+
   /* —————————— 3. 弹窗骨架 —————————— */
 
   let modal = null;
   let entry = null;
-  let userPos = null; // 定位成功后的用户坐标；null 表示按校门排序
+  let origin = "campus"; // campus = 校门 / street = 三期商业街 / me = 我的位置
+  let userPos = null; // 定位成功后的用户坐标（GCJ-02）
   let geoBusy = false;
 
   function buildModal() {
@@ -120,8 +135,13 @@
         </div>
         <div class="modal-body">
           <div class="nearby-actions">
-            <button type="button" class="ghost-btn nearby-locate" id="nearbyLocateBtn">📍 允许定位，按距离排序</button>
-            <p class="nearby-status" id="nearbyStatus" role="status" aria-live="polite">当前按校门坐标排序，未申请定位。</p>
+            <span class="nearby-origin-label" id="nearbyOriginLabel">选择起点</span>
+            <div class="nearby-origin" role="group" aria-labelledby="nearbyOriginLabel">
+              <button type="button" class="nearby-chip is-on" id="nearbyCampusBtn" data-origin="campus" aria-pressed="true">🏫 校门</button>
+              <button type="button" class="nearby-chip" id="nearbyStreetBtn" data-origin="street" aria-pressed="false">🏬 三期商业街</button>
+              <button type="button" class="nearby-chip nearby-locate" id="nearbyLocateBtn" data-origin="me" aria-pressed="false">${BTN_IDLE}</button>
+            </div>
+            <p class="nearby-status" id="nearbyStatus" role="status" aria-live="polite" data-kind="info">当前按校门坐标排序，未申请定位。</p>
           </div>
 
           <p class="nearby-source">数据来源：<b>示例 / 离线缓存</b>（高德公开 POI 快照，仅作演示，<b>不接入美团接口</b>）。</p>
@@ -130,8 +150,11 @@
           <div class="nearby-boundary">
             <p class="nearby-boundary-title">能力边界</p>
             <ul>
+              <li>校门、三期商业街是内置坐标，选中即排序，<b>不需要任何权限</b>。</li>
+              <li>只有点「我的位置」才会申请一次浏览器定位；坐标仅在本页参与排序，不上传、不保存。</li>
+              <li>浏览器拒绝授权、设备取不到位置或 6 秒没返回，都会退回校门排序，按钮可重试。</li>
+              <li>用 file:// 直接打开的离线单文件不支持定位，自动按校门排序。</li>
               <li>名单是离线固化数据，不是实时营业信息，价格与评分可能与今天不一致。</li>
-              <li>只有你点「允许定位」才会申请一次浏览器定位；坐标仅在本页参与排序，不上传、不保存。</li>
               <li>「打开地图」使用高德 URI 协议，无需 Key；装了高德地图会唤起 App，否则打开网页版。</li>
             </ul>
             <p class="nearby-boundary-title">后续可接入</p>
@@ -149,12 +172,21 @@
       if (e.target.closest("[data-close]")) close();
     });
 
-    const btn = wrap.querySelector("#nearbyLocateBtn");
-    if (btn) btn.addEventListener("click", locate);
+    const campusBtn = wrap.querySelector("#nearbyCampusBtn");
+    if (campusBtn) campusBtn.addEventListener("click", () => setOrigin("campus"));
+    const streetBtn = wrap.querySelector("#nearbyStreetBtn");
+    if (streetBtn) streetBtn.addEventListener("click", () => setOrigin("street"));
+    const meBtn = wrap.querySelector("#nearbyLocateBtn");
+    if (meBtn) meBtn.addEventListener("click", locate);
     return wrap;
   }
 
   /* —————————— 4. 渲染 —————————— */
+
+  const anchorOf = () => (origin === "me" && userPos ? userPos : origin === "street" ? STREET : CAMPUS);
+  const distLabelOf = () => (origin === "me" && userPos ? "距你" : origin === "street" ? "距三期" : "距校门");
+  // 降级时说明「保持的是谁的排序」，不能一律写校门
+  const keptLabelOf = () => (origin === "me" && userPos ? "上次定位" : origin === "street" ? "三期商业街" : "校门");
 
   function rowHtml(p, dist, idx, label) {
     const cost = p.cost == null ? "人均未知" : `人均 ¥${p.cost}`;
@@ -180,8 +212,8 @@
 
   function render() {
     if (!modal) return;
-    const anchor = userPos || CAMPUS;
-    const label = userPos ? "距你" : "距校门";
+    const anchor = anchorOf();
+    const label = distLabelOf();
     const rows = POIS.map((p) => ({ p, d: haversine(anchor, p) })).sort((a, b) => a.d - b.d);
     const list = modal.querySelector("#nearbyList");
     if (list) list.innerHTML = rows.map((r, i) => rowHtml(r.p, r.d, i, label)).join("");
@@ -203,58 +235,134 @@
     btn.disabled = !!disabled;
   }
 
+  // 三个起点按钮的高亮 / aria-pressed 必须和真实起点一致
+  function syncChips() {
+    if (!modal) return;
+    [["campus", "#nearbyCampusBtn"], ["street", "#nearbyStreetBtn"], ["me", "#nearbyLocateBtn"]].forEach(([key, sel]) => {
+      const b = modal.querySelector(sel);
+      if (!b) return;
+      const on = origin === key;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function setOrigin(next) {
+    if (geoBusy || !modal) return;
+    origin = next;
+    syncChips();
+    render();
+    setStatus(
+      next === "street"
+        ? "已按三期商业街坐标排序（内置坐标，无需定位）。"
+        : "已按校门坐标排序（内置坐标，无需定位）。",
+      "ok"
+    );
+  }
+
   /* —————————— 5. 定位 —————————— */
+
+  // 先问权限：denied 直接给可执行提示，不进 loading；权限 API 不可用则返回 unknown 走老路
+  async function readGeoPermission() {
+    try {
+      const perms = navigator.permissions;
+      if (!perms || typeof perms.query !== "function") return "unknown";
+      const st = await perms.query({ name: "geolocation" });
+      const state = st && st.state;
+      if (state === "denied" || state === "granted") return state;
+      return "prompt";
+    } catch (e) {
+      return "unknown";
+    }
+  }
 
   function locate() {
     // 只在用户显式点击后申请定位，避免打开弹窗就弹授权框
-    if (geoBusy) return;
-    if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
-      setStatus("当前浏览器不支持定位，继续按校门坐标排序。", "warn");
+    if (geoBusy || !modal) return;
+
+    if (isFileProtocol()) {
+      // 离线单文件：不调定位，直接退回内置校门坐标，列表照常可用
+      origin = "campus";
+      userPos = null;
+      syncChips();
+      render();
+      setStatus("离线版不支持定位，已按校门排序。", "warn");
       return;
     }
 
     geoBusy = true;
-    let settled = false;
-    setBtn("定位中…", true);
-    setStatus("正在请求定位授权…", "loading");
 
-    const finish = (ok, text) => {
-      if (settled) return;
-      settled = true;
-      geoBusy = false;
-      setStatus(text, ok ? "ok" : "warn");
-      setBtn(ok ? "🔄 重新定位" : "🔄 重试定位", false);
-    };
+    readGeoPermission().then((perm) => {
+      if (perm === "denied") {
+        // 已被拒绝：按钮不动、不进 loading，直接告诉用户去哪儿放行
+        geoBusy = false;
+        setStatus("浏览器已拒绝定位，请在地址栏/系统设置允许后重试。", "warn");
+        setBtn(BTN_IDLE, false);
+        return;
+      }
 
-    try {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          // 先 WGS-84 → GCJ-02，再和高德坐标点比距离
-          const c = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
-          const far = haversine(CAMPUS, c);
-          // 明显不在校园附近（>60km）视为定位漂移，不让它把整张榜单打乱
-          if (far > 60000) {
-            finish(false, `定位点距校园约 ${Math.round(far / 1000)} 公里，疑似定位不准，已保持校门排序。`);
-            return;
-          }
-          userPos = c;
-          render();
-          finish(true, `已按你的位置排序（距校园约 ${(far / 1000).toFixed(1)} 公里）。`);
-        },
-        (err) => {
-          const why = { 1: "你拒绝了定位授权", 2: "设备暂时无法获取位置", 3: "定位超时" }[err && err.code] || "定位失败";
-          finish(false, `${why}，已保持按校门坐标排序。`);
-        },
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
-      );
-    } catch (e) {
-      finish(false, "定位调用异常，已保持按校门坐标排序。");
-    }
+      if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
+        geoBusy = false;
+        setStatus(`当前浏览器不支持定位，继续按${keptLabelOf()}坐标排序。`, "warn");
+        setBtn(BTN_IDLE, false);
+        return;
+      }
 
-    // 兜底：个别环境下既不回调也不抛错，10 秒后强制收尾，保证按钮不卡死
-    setTimeout(() => {
-      if (!settled) finish(false, "定位 10 秒内没有返回结果，已保持按校门坐标排序。");
-    }, 10000);
+      let settled = false;
+      let watchdog = 0;
+      setBtn("定位中…", true);
+      setStatus("正在请求定位…", "loading");
+
+      const finish = (ok, text, kind) => {
+        if (settled) return;
+        settled = true;
+        geoBusy = false;
+        clearTimeout(watchdog);
+        setStatus(text, ok ? "ok" : kind || "warn");
+        setBtn(BTN_IDLE, false);
+        syncChips();
+      };
+
+      // 失败一律退回当前起点，绝不把按钮留在 loading 里
+      const fail = (why) => finish(false, `${why}，已保持${keptLabelOf()}排序。`);
+
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (settled) return;
+            // 先 WGS-84 → GCJ-02，再和高德坐标点比距离
+            const c = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
+            const far = haversine(CAMPUS, c);
+            // 明显不在校园附近（>60km）视为定位漂移，不让它把整张榜单打乱
+            if (far > 60000) {
+              finish(false, `定位点距校园约 ${Math.round(far / 1000)} 公里，疑似定位不准，已保持${keptLabelOf()}排序。`);
+              return;
+            }
+            origin = "me";
+            userPos = c;
+            render();
+            finish(true, `已按你的位置排序（距校园约 ${(far / 1000).toFixed(1)} 公里）。`);
+          },
+          (err) => {
+            // 1 = 用户拒绝；2 = 设备取不到位置；3 = 浏览器自己的超时
+            const why =
+              { 1: "你拒绝了定位授权，请在地址栏/系统设置允许后重试", 2: "设备暂时无法获取位置", 3: "浏览器定位超时" }[
+                err && err.code
+              ] || "定位失败";
+            fail(why);
+          },
+          { enableHighAccuracy: false, timeout: GEO_TIMEOUT_MS - 1000, maximumAge: 60000 }
+        );
+      } catch (e) {
+        fail("定位调用异常");
+      }
+
+      // 兜底：个别环境下既不回调也不抛错，6 秒强制收尾，保证按钮不卡死
+      watchdog = setTimeout(() => {
+        if (settled) return;
+        fail("定位超时");
+      }, GEO_TIMEOUT_MS);
+    });
   }
 
   /* —————————— 6. 开关 —————————— */
@@ -264,6 +372,7 @@
     if (!a || typeof a.openModal !== "function") return;
     if (!modal) modal = buildModal();
     if (entry && !entry.closed) return;
+    syncChips();
     render();
     entry = a.openModal(modal, { dismissible: "soft" });
   }

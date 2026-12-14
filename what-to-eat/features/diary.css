@@ -1,8 +1,84 @@
-/* diary.css — 本周食记（Pro 实验）：周视图 + 纯 CSS 热量柱状图 */
+/* diary.css — 本周食记（Pro 实验）：周视图 + 纯 CSS 热量柱状图 + 今日热量预算 */
 
 #diaryModal .modal-sheet { max-width: 430px; }
 /* 关闭键放大到 44px 触达区（基础样式只有 34px） */
 #diaryModal .modal-x { width: 44px; height: 44px; margin: -6px -6px 0 0; font-size: 15px; }
+
+/* —— 今日热量预算 —— */
+.diary-goal {
+  padding: 11px 12px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: #fffdf9;
+}
+.diary-goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-sub);
+}
+.diary-goal-head strong { font-size: 13px; font-weight: 700; color: var(--text); }
+.diary-goal-num {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.diary-goal-num.is-over { color: var(--accent); }
+.diary-goal-bar {
+  height: 10px;
+  margin: 8px 0 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(194, 65, 12, 0.10);
+  box-shadow: inset 0 0 0 1px rgba(194, 65, 12, 0.06);
+}
+.diary-goal-bar > span {
+  display: block;
+  width: var(--diary-pct, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f0a26a, #c2410c);
+  transition: width 0.45s ease;
+}
+.diary-goal-bar.is-over > span { background: linear-gradient(90deg, #e8836a, #c92a2a); }
+.diary-goal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-sub);
+}
+.diary-goal-left { font-weight: 700; color: var(--text); }
+.diary-goal-opts { display: flex; gap: 6px; margin-top: 8px; }
+.diary-goal-opt {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-sub);
+  font: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.diary-goal-opt.is-on {
+  border-color: rgba(194, 65, 12, 0.5);
+  background: #fff2e4;
+  color: var(--primary);
+  font-weight: 700;
+}
+.diary-goal-opt:focus-visible,
+.diary-goal-opt:hover { border-color: rgba(194, 65, 12, 0.38); }
 
 /* —— 顶部四项总结 —— */
 .diary-stats {
@@ -90,7 +166,7 @@
 /* —— 每天一块 —— */
 .diary-days { display: flex; flex-direction: column; gap: 8px; }
 .diary-day {
-  padding: 10px 12px;
+  padding: 4px 12px 10px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -100,13 +176,23 @@
   background: #fffaf4;
   box-shadow: inset 0 0 0 1px rgba(194, 65, 12, 0.08);
 }
+/* 整行可点：展开 / 收起 */
 .diary-day-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.diary-day-head:focus-visible { outline: 2px solid rgba(194, 65, 12, 0.45); outline-offset: 2px; border-radius: 8px; }
 .diary-day-name { font-size: 13px; font-weight: 700; color: var(--text); }
 .diary-day.is-today .diary-day-name { color: var(--primary); }
 .diary-day-date { font-size: 11px; color: var(--text-sub); }
@@ -119,14 +205,24 @@
   color: #fff;
 }
 .diary-day-sum { margin-left: auto; font-size: 11px; color: var(--text-sub); }
+.diary-day-chev {
+  flex: none;
+  width: 8px; height: 8px;
+  margin-left: 5px;
+  border-right: 2px solid var(--text-sub);
+  border-bottom: 2px solid var(--text-sub);
+  transform: rotate(45deg) translate(-1px, -2px);
+  transition: transform 0.2s ease;
+}
+.diary-day-chev.is-open { transform: rotate(-135deg) translate(-1px, -2px); }
 
-.diary-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.diary-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .diary-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 44px;
-  padding: 4px 0;
+  padding: 2px 0;
   border-top: 1px dashed rgba(120, 80, 40, 0.14);
 }
 .diary-item:first-child { border-top: 0; }
@@ -148,8 +244,112 @@
 .diary-item-nums { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
 .diary-item-price { font-size: 12.5px; font-weight: 700; color: var(--primary); }
 .diary-item-cal { font-size: 11px; color: var(--text-sub); }
+.diary-item-del {
+  flex: none;
+  width: 44px; height: 44px;
+  margin-right: -10px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-sub);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.diary-item-del:hover,
+.diary-item-del:focus-visible { background: #ffefe4; color: var(--accent); }
 
 .diary-empty { margin: 6px 0 0; font-size: 12px; color: var(--text-sub); }
+
+/* —— 今天：补记 / 带着剩余热量去推荐 —— */
+.diary-today-act { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.diary-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.diary-act svg { flex: none; color: var(--primary); }
+.diary-act:focus-visible { outline: 2px solid rgba(194, 65, 12, 0.45); outline-offset: 2px; }
+.diary-act.is-primary {
+  border-color: rgba(194, 65, 12, 0.35);
+  background: linear-gradient(180deg, #fff3e7, #ffe7d2);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* —— 补记选择器 —— */
+.diary-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px dashed rgba(194, 65, 12, 0.35);
+  background: #fffdf9;
+}
+.diary-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-sub);
+}
+.diary-pick-head strong { font-size: 12.5px; color: var(--text); }
+.diary-pick-close {
+  flex: none;
+  width: 44px; height: 44px;
+  margin: -10px -10px -10px 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-sub);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.diary-pick-close:hover,
+.diary-pick-close:focus-visible { background: #fff2e4; color: var(--primary); }
+.diary-pick-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.diary-pick-item:hover,
+.diary-pick-item:focus-visible { border-color: rgba(194, 65, 12, 0.4); background: #fff8f0; }
+.diary-pick-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.diary-pick-meta { flex: none; font-size: 11px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+.diary-pick-tip { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-sub); }
 
 /* —— 底部小结 —— */
 .diary-note {
@@ -163,18 +363,49 @@
   color: var(--text);
 }
 
-/* —— 320 窄屏：略收间距，保证 7 根柱子不溢出 —— */
+/* —— 分享卡 —— */
+.diary-share { display: flex; flex-direction: column; gap: 6px; }
+.diary-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(194, 65, 12, 0.32);
+  background: #fff;
+  color: var(--primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.diary-share-btn:hover,
+.diary-share-btn:focus-visible { background: #fff7ee; }
+.diary-share-btn:active { transform: scale(0.99); }
+.diary-share-tip { margin: 0; text-align: center; font-size: 11px; color: var(--text-sub); }
+
+/* —— 320 窄屏：略收间距，保证 7 根柱子与预算按钮不溢出 —— */
 @media (max-width: 359px) {
+  .diary-goal { padding: 10px; }
+  .diary-goal-head strong { font-size: 12.5px; }
+  .diary-goal-num { font-size: 14px; }
+  .diary-goal-opts { gap: 4px; }
+  .diary-goal-opt { font-size: 11.5px; }
   .diary-stats { gap: 6px; }
   .diary-stat { padding: 8px 9px; gap: 6px; }
   .diary-stat-num { font-size: 16px; }
   .diary-chart { gap: 4px; }
   .diary-track { height: 74px; }
-  .diary-day { padding: 9px 10px; }
+  .diary-day { padding: 2px 9px 9px; }
+  .diary-item-del { margin-right: -8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .diary-bar { transition: none; }
+  .diary-goal-bar > span { transition: none; }
+  .diary-day-chev { transition: none; }
   #diaryModal .modal-sheet,
   #diaryModal .modal-backdrop { transition: none; }
 }

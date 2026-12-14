@@ -1,4 +1,56 @@
-/* pk.css — 淘汰赛：谁是天选之菜（Pro 版实验） */
+/* pk.css — 淘汰赛 / 守擂：谁是天选之菜 */
+
+/* —— 赛制选择 —— */
+/* 关闭按钮放大到 44px，满足触控热区（只作用于本弹窗） */
+.pk-sheet .modal-x { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 15px; }
+
+.pk-setup { display: flex; flex-direction: column; gap: 16px; }
+.pk-field { display: flex; flex-direction: column; gap: 8px; }
+.pk-field-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+.pk-seg {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.pk-seg-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.pk-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: var(--sh-sm);
+}
+.pk-note {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-sub);
+}
+.pk-pool {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-sub);
+  text-align: center;
+}
+.pk-setup .pk-primary { width: 100%; }
 
 /* 对决赛场：两道菜上下排布，窄屏也不挤 */
 .pk-arena { display: flex; flex-direction: column; gap: 8px; }
@@ -71,7 +123,20 @@
   color: var(--text-sub);
   word-break: break-word;
 }
-.pk-opt-wait { justify-content: center; align-items: center; color: var(--text-sub); border-style: dashed; cursor: default; }
+.pk-opt-label {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--primary);
+}
+.pk-opt-wait {
+  justify-content: center;
+  align-items: center;
+  color: var(--text-sub);
+  border-style: dashed;
+  cursor: default;
+}
 
 /* VS 分隔线 */
 .pk-vs { position: relative; display: grid; place-items: center; height: 22px; }
@@ -95,7 +160,7 @@
 }
 
 /* 进度 */
-.pk-dots { display: flex; justify-content: center; gap: 6px; }
+.pk-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .pk-dot { width: 18px; height: 4px; border-radius: 999px; background: var(--border); }
 .pk-dot.is-done { background: var(--primary); }
 
@@ -114,7 +179,49 @@
   font-size: 12px;
   line-height: 1.5;
   text-align: center;
+  word-break: break-word;
 }
+
+/* —— 守擂 —— */
+.pk-king-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(194, 65, 12, 0.18);
+  border-radius: 14px;
+  background: linear-gradient(160deg, #fff6ea, #ffe9d3);
+}
+.pk-king-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pk-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--primary);
+}
+.pk-king-name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  word-break: break-word;
+}
+.pk-streak {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.pk-streak-num {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.pk-streak-label { margin-top: 3px; font-size: 10.5px; color: var(--text-sub); }
 
 /* 加载 / 空状态 */
 .pk-loading {
@@ -166,7 +273,10 @@
 .pk-champ-meta { font-size: 12.5px; line-height: 1.5; color: var(--text-sub); }
 .pk-champ-reason { margin-top: 2px; font-size: 12.5px; line-height: 1.6; color: var(--text-sub); }
 
+/* 按钮：一律 ≥44px */
 .pk-actions { display: flex; gap: 10px; }
+.pk-actions-2 { display: flex; gap: 10px; }
+.pk-actions-2 > * { flex: 1; min-width: 0; }
 .pk-primary {
   flex: 1.5;
   display: inline-flex;
@@ -208,20 +318,28 @@
 }
 .pk-ghost:hover { border-color: var(--primary); color: var(--primary); background: #fef0e6; }
 .pk-ghost[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: #fef0e6; }
+.pk-ghost-accent { border-color: var(--primary); color: var(--primary); }
 .pk-again { width: 100%; }
 
 /* 320 窄屏：缩小留白，保证不横向溢出 */
 @media (max-width: 340px) {
   .pk-opt { padding: 12px 12px 12px 14px; }
   .pk-opt-name { font-size: 16px; }
+  .pk-opt-stats { gap: 4px 8px; }
   .pk-primary { font-size: 15px; padding: 0 12px; }
-  .pk-ghost { padding: 0 10px; }
+  .pk-ghost { padding: 0 10px; font-size: 13.5px; }
+  .pk-seg-btn { font-size: 13.5px; }
   .pk-champ-name { font-size: 21px; }
+  .pk-king-name { font-size: 16px; }
+  .pk-actions,
+  .pk-actions-2 { gap: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pk-opt,
-  .pk-primary { transition: none; }
+  .pk-seg-btn,
+  .pk-primary,
+  .pk-ghost { transition: none; }
   .pk-opt:active,
   .pk-primary:active { transform: none; }
   .pk-spin { animation: none; border-top-color: var(--border); }

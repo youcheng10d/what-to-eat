@@ -55,6 +55,7 @@
     favClose: $("#favClose"),
     favList: $("#favList"),
     normalView: $("#normalView"),
+    exploreView: $("#exploreView"),
     oracleView: $("#oracleView"),
     oracleText: $("#oracleText"),
     oracleGo: $("#oracleGo"),
@@ -156,6 +157,30 @@
         return;
       }
     }
+  }
+  // 供食记补记/删除使用：只动食记，不改「今天吃过」与推荐权重
+  function addDiaryEntry(entry) {
+    if (!entry || !entry.date || !entry.name) return;
+    state.diary.push({
+      date: String(entry.date),
+      id: entry.id,
+      name: String(entry.name),
+      price: Number(entry.price) || 0,
+      cal: Number(entry.cal) || 0,
+      stall: entry.stall || "",
+      category: entry.category || "",
+      time: Number(entry.time) || Date.now(),
+    });
+    if (state.diary.length > 400) state.diary = state.diary.slice(-400);
+    saveJSON("wte.diary", state.diary);
+  }
+  function removeDiaryEntry(entry) {
+    if (!entry) return null;
+    const i = state.diary.findIndex((x) => x && x.date === entry.date && x.id === entry.id && x.time === entry.time);
+    if (i < 0) return null;
+    const [removed] = state.diary.splice(i, 1);
+    saveJSON("wte.diary", state.diary);
+    return removed;
   }
 
   function loadJSON(key, fallback) {
@@ -1184,44 +1209,68 @@
     }
   }
 
-  // —— 二、双引擎切换 ——
+  // —— 二、页面切换：推荐页 / 探索页（罗盘是探索页的子页） ——
   const modeTabs = $$(".mode-tab");
   let currentMode = "normal";
-  const modeScroll = { normal: 0, oracle: 0 };
+  let exploreSub = "grid";
+  const modeScroll = { normal: 0, explore: 0 };
+
+  function scrollToEl(el, offset) {
+    if (!el) return;
+    const gap = offset == null ? 10 : offset;
+    requestAnimationFrame(() => {
+      const top = Math.max(0, window.scrollY + el.getBoundingClientRect().top - gap);
+      window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
+    });
+  }
+  function showExploreGrid() {
+    if (!els.exploreView || !els.oracleView) return;
+    els.oracleView.hidden = true;
+    els.exploreView.hidden = false;
+    exploreSub = "grid";
+  }
+  function openOracle() {
+    if (!els.exploreView || !els.oracleView) return;
+    exploreSub = "oracle";
+    els.exploreView.hidden = true;
+    els.oracleView.hidden = false;
+    // 转盘是罗盘的主角，进页面就该在，而不是等点了「转」才凭空出现
+    if (els.wheelStage) els.wheelStage.hidden = false;
+    buildWheel();
+    els.oracleView.classList.remove("is-entering");
+    void els.oracleView.offsetWidth;
+    els.oracleView.classList.add("is-entering");
+    // 进罗盘不自动聚焦输入框：避免手机一进来就弹键盘挡住转盘
+    scrollToEl(els.oracleView, 12);
+  }
+  function closeOracle() {
+    if (!els.exploreView || !els.oracleView) return;
+    els.oracleView.hidden = true;
+    els.exploreView.hidden = false;
+    exploreSub = "grid";
+    scrollToEl(els.exploreView, 12);
+  }
   function setMode(mode) {
-    if (!els.normalView || !els.oracleView || mode === currentMode) return;
+    if (!els.normalView || !els.exploreView) return;
+    if (mode === currentMode) {
+      if (mode === "explore" && exploreSub === "oracle") closeOracle();
+      return;
+    }
     modeScroll[currentMode] = window.scrollY;
     const app = document.querySelector(".app");
     const swap = () => {
       els.normalView.hidden = mode !== "normal";
-      els.oracleView.hidden = mode !== "oracle";
+      els.exploreView.hidden = mode !== "explore";
+      els.oracleView.hidden = true;
+      exploreSub = "grid";
       modeTabs.forEach((b) => {
         const on = b.dataset.mode === mode;
         b.classList.toggle("is-on", on);
         b.setAttribute("aria-selected", String(on));
       });
       currentMode = mode;
-      if (mode === "oracle" && !modeScroll.oracle) {
-        // 第一次进罗盘不要跳回页首：把切换栏顶到上方，罗盘内容正好落在下面
-        requestAnimationFrame(() => {
-          const tabs = document.querySelector(".mode-tabs");
-          if (!tabs) return;
-          const top = Math.max(0, window.scrollY + tabs.getBoundingClientRect().top - 10);
-          window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
-        });
-      } else {
-        window.scrollTo({ top: modeScroll[mode] || 0 });
-      }
-      if (mode === "oracle") {
-        // 转盘是罗盘的主角，进页面就该在，而不是等点了「转」才凭空出现
-        if (els.wheelStage) els.wheelStage.hidden = false;
-        buildWheel();
-        // 和正经推荐同一套入场节奏：逐块上浮，而不是整页硬切过来
-        els.oracleView.classList.remove("is-entering");
-        void els.oracleView.offsetWidth;
-        els.oracleView.classList.add("is-entering");
-        // 进罗盘不自动聚焦输入框：避免手机一进来就弹键盘挡住转盘
-      }
+      if (mode === "explore") scrollToEl(document.querySelector(".mode-tabs"), 10);
+      else window.scrollTo({ top: modeScroll[mode] || 0 });
     };
     // 硬切会让「入场有动效、切换零过渡」显得割裂；这里做 140ms 淡出淡入，并保留各自滚动位置
     if (reducedMotion || !app) { swap(); return; }
@@ -1232,6 +1281,10 @@
     }, 140);
   }
   modeTabs.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  const featOracleBtn = $("#featOracleBtn");
+  if (featOracleBtn) featOracleBtn.addEventListener("click", openOracle);
+  const oracleBackBtn = $("#oracleBack");
+  if (oracleBackBtn) oracleBackBtn.addEventListener("click", closeOracle);
 
   // —— 三、拍照问诊 ——
   const STATE_TAGS = ["痘", "油腻", "上火", "干燥", "浮肿", "气色暗", "疲惫", "黑眼圈", "泛红"];
@@ -1936,6 +1989,22 @@
     if (!els.favPanel.hidden) closeFavPanel();
   });
 
+  function setPref(text) {
+    if (!els.pref) return;
+    els.pref.value = String(text == null ? "" : text);
+    els.pref.dispatchEvent(new Event("input"));
+  }
+  // 探索页的「带着剩余热量去推荐」：关掉弹窗、切回推荐页、写入偏好并滚到输入面板
+  function goRecommend(text) {
+    while (modalStack.length) closeModal(modalStack[modalStack.length - 1]);
+    if (text != null) setPref(text);
+    setMode("normal");
+    setTimeout(() => {
+      const panel = document.querySelector("#normalView .panel");
+      if (panel) scrollToEl(panel, 12);
+    }, 220);
+  }
+
   // —— 给 features/ 下的实验功能提供稳定接口（只读为主，避免互相耦合） ——
   window.CHIMA_APP = {
     cards: () => state.lastCards,
@@ -1955,6 +2024,10 @@
     calOf: (dish) => (window.AI && window.AI.calOf ? window.AI.calOf(dish) : (Number(dish && dish.cal) || 0)),
     pickDish: recordDish,
     unpickDish: undoDish,
+    addDiaryEntry,
+    removeDiaryEntry,
+    setPref,
+    goRecommend,
     toggleFavorite,
     isFavorite,
     toast,
