@@ -1835,7 +1835,13 @@
       statusTimer = setTimeout(() => {
         if (els.wheelStatus) els.wheelStatus.hidden = false;
       }, 200);
-      const r = await window.AI.oracle(text);
+      // AI 签最多等 2.5 秒：worker 在校园网里常常连不通，ai.js 自己的超时是 22 秒，
+      // 直接用会让轮盘空转半分钟。模型实测要 18–28 秒，所以这里基本都会落到本地签；
+      // AI 那头回来仍会写进缓存，同一句话下次直接命中。
+      const r = await Promise.race([
+        window.AI.oracle(text),
+        wait(2500).then(() => window.AI.localOracle(text)),
+      ]);
       clearTimeout(statusTimer);
       statusTimer = null;
       // 模型秒回时轮盘还没转开，先补足 1.2s 再落，避免只抖一下就停

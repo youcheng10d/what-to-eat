@@ -69,7 +69,10 @@
 
   function reasonOf(dish) {
     const raw = String((dish && dish.desc) || "").replace(/\s+/g, " ").trim();
-    if (raw) return truncate(raw, REASON_MAX);
+    // 「菜单补录，约 700 kcal」这类是后台来源标记，不是菜品描述：卡面已经单独算了热量，
+    // 照抄会跟上面的数字（成分表结果）对不上，直接跳过。
+    const isLabel = !raw || /^菜单补录/.test(raw) || /另有：/.test(raw) || /^[“"][^”"]*[”"]\s*之选/.test(raw);
+    if (!isLabel) return truncate(raw.replace(/[，,]?\s*约\s*\d+\s*kcal/, ""), REASON_MAX);
     const taste = Array.isArray(dish.taste) ? dish.taste[0] : dish.taste;
     const tag = Array.isArray(dish.tags) ? dish.tags[0] : dish.tags;
     const bits = [dish.category, taste, tag].filter(Boolean);

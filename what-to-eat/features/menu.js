@@ -14,6 +14,15 @@
   let activeIdx = 0;     // 当前展开的日期签
   let busy = false;      // 正在生成，防抖
   let lastAt = "";       // 上次生成时间
+  let restored = false;  // 当前 rows 是否来自本周存档
+
+  // —— 本周标识：周一的日期，用来判断存档是不是同一周 ——
+  function weekStartKey(d = new Date()) {
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+    const p = (n) => String(n).padStart(2, "0");
+    return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
+  }
 
   // —— 数字格式化：价格去掉多余的 .0 ——
   function money(v) {
@@ -88,15 +97,24 @@
     });
   }
 
-  // —— 打开 / 关闭 ——
+  // —— 打开：优先还原本周存档，没有或已过期才重新排 ——
   function open() {
     buildModal();
     if (!entry || entry.closed) entry = api().openModal(modal);
-    if (rows.length === DAYS.length && !busy) {
+    if (busy) return;
+    if (rows.length === DAYS.length) {
       render();
-    } else if (!busy) {
-      generate([]);
+      return;
     }
+    const saved = loadWeek();
+    if (saved) {
+      rows = saved.rows;
+      restored = true;
+      lastAt = saved.at ? new Date(saved.at).toLocaleString("zh-CN", { hour12: false }) : "";
+      render();
+      return;
+    }
+    generate([]);
   }
   function close() {
     if (entry) {
@@ -133,6 +151,7 @@
     if (!a) return;
     busy = true;
     rows = [];
+    restored = false;
     renderLoading(0);
     // 换一版时把上一版排过的菜也排除掉，避免原样重来
     const excludeIds = new Set([...(a.context().excludeIds || []), ...(extraExclude || [])]);
@@ -263,7 +282,9 @@
           <button type="button" class="menu-btn menu-btn-ghost" data-act="reroll">换一版</button>
           <button type="button" class="menu-btn menu-btn-primary" data-act="save">按这周吃</button>
         </div>
-        <p class="menu-foot">${lastAt ? "生成于 " + esc(lastAt) + "，仅供排菜参考。" : "点「换一版」可以重新排。"}</p>
+        <p class="menu-foot">${lastAt
+          ? (restored ? `沿用 ${esc(lastAt)} 存的菜单，点「换一版」可以重排。` : `生成于 ${esc(lastAt)}，仅供排菜参考。`)
+          : "点「换一版」可以重新排。"}</p>
       </div>`;
   }
 
@@ -296,7 +317,30 @@
     api().toast(`「${row.dish.name}」已记进今天`);
   }
 
-  // —— 「按这周吃」：存 localStorage ——
+  // —— 读取本周存档：只认本周（周一起算），跨周自动作废 ——
+  function loadWeek() {
+    let payload = null;
+    try {
+      payload = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    } catch (err) {
+      return null;
+    }
+    if (!payload || payload.weekStart !== weekStartKey()) return null;
+    if (!Array.isArray(payload.items) || !payload.items.length) return null;
+    const db = (api().data && api().data()) || {};
+    const all = (db.dishes && db.dishes.length ? db.dishes : (window.DB && window.DB.dishes)) || [];
+    const byId = new Map(all.map((d) => [String(d.id), d]));
+    const days = DAYS.map((day) => {
+      const it = payload.items.find((x) => x && x.day === day);
+      if (!it) return { day, dish: null, reason: "", picked: false };
+      // 菜单数据可能改版：找不到原菜时用存档里的最小字段兜底，至少名字和价格还在
+      const dish = byId.get(String(it.id)) || { id: it.id, name: it.name, stall: it.stall, price: it.price, cal: it.cal };
+      return { day, dish, reason: it.reason || "", picked: false };
+    });
+    return { rows: days, at: payload.at || "" };
+  }
+
+  // —— 「按这周吃」：存 localStorage，下次打开同一周直接还原 ——
   function saveWeek() {
     const items = rows
       .filter((r) => r.dish)
@@ -307,15 +351,17 @@
         stall: r.dish.stall || "",
         price: Number(r.dish.price) || 0,
         cal: dishCal(r.dish),
+        reason: r.reason || "",
       }));
     if (!items.length) {
       api().toast("还没排到菜，先点「换一版」");
       return;
     }
-    const payload = { at: new Date().toISOString(), items };
+    const payload = { at: new Date().toISOString(), weekStart: weekStartKey(), items };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(payload));
-      api().toast("这周的菜单存好了");
+      restored = false;
+      api().toast("存好了，这周再打开还是这份");
     } catch (err) {
       api().toast("浏览器没让存下来，先截个图吧");
     }
