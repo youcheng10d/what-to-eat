@@ -110,7 +110,6 @@
   <link rel="stylesheet" href="features/pk.css?v=20261214-a" />
   <link rel="stylesheet" href="features/diary.css?v=20261214-a" />
   <link rel="stylesheet" href="features/menu.css?v=20261214-a" />
-  <link rel="stylesheet" href="features/nearby.css?v=20261214-a" />
 </head>
 <body class="is-booting">
   <!-- 启动加载页：A 蒸汽饭盒 / C 红玺按压；逻辑在 assets/boot/boot.js -->
@@ -194,7 +193,7 @@
       </section>
     </div>
 
-    <!-- 探索页：五种玩法入口 -->
+    <!-- 探索页：四种玩法入口 -->
     <section id="exploreView" class="explore-view" role="tabpanel" aria-labelledby="tabExplore" hidden>
       <header class="explore-head">
         <h2>探索吃法</h2>
@@ -206,7 +205,7 @@
           <span class="explore-text"><b>食堂罗盘</b><small>说一句离谱的话，让它替你抽一道菜</small></span>
           <span class="explore-arrow" aria-hidden="true">→</span>
         </button>
-        <button type="button" class="explore-card" id="featPkBtn">
+        <button type="button" class="explore-card explore-card-wide" id="featPkBtn">
           <span class="explore-icon" aria-hidden="true">⚔️</span>
           <span class="explore-text"><b>淘汰赛</b><small>随机抽签，一路打到冠军</small></span>
           <span class="explore-arrow" aria-hidden="true">→</span>
@@ -219,11 +218,6 @@
         <button type="button" class="explore-card" id="featMenuBtn">
           <span class="explore-icon" aria-hidden="true">🗓️</span>
           <span class="explore-text"><b>一周菜单</b><small>一次排好五天午餐</small></span>
-          <span class="explore-arrow" aria-hidden="true">→</span>
-        </button>
-        <button type="button" class="explore-card" id="featNearbyBtn">
-          <span class="explore-icon" aria-hidden="true">📍</span>
-          <span class="explore-text"><b>周边美食</b><small>按你的位置看看附近</small></span>
           <span class="explore-arrow" aria-hidden="true">→</span>
         </button>
       </div>
@@ -381,7 +375,7 @@
           </li>
           <li>
             <span class="help-demo"><span class="help-emoji" aria-hidden="true">🧩</span>探索页</span>
-            <p>淘汰赛、本周食记、一周菜单、周边美食都在这里。</p>
+            <p>淘汰赛、本周食记、一周菜单都在这里。</p>
           </li>
         </ul>
       </div>
@@ -475,7 +469,6 @@
   <script src="features/pk.js?v=20261214-a" defer></script>
   <script src="features/diary.js?v=20261214-a" defer></script>
   <script src="features/menu.js?v=20261214-a" defer></script>
-  <script src="features/nearby.js?v=20261214-a" defer></script>
   <link id="bootCss" rel="stylesheet" href="assets/boot/boot.css?v=20261202-g" />
   <script src="assets/boot/boot.js?v=20261202-g"></script>
   <!-- 兜底：boot.js 404/被拦截时，静态首帧不能永久卡住 -->
