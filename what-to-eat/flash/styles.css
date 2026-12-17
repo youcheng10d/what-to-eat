@@ -774,3 +774,26 @@ body.modal-open { overflow: hidden; }
 @media (max-height: 620px) and (max-width: 899px) {
   .hero { display: none; }
 }
+
+/* 帮助弹层：与口味档案一致，头尾固定、中段滚动 */
+#helpModal .modal-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 88vh;
+}
+#helpModal .modal-head { flex: none; }
+#helpModal .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#helpModal .modal-foot {
+  flex: none;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}

@@ -426,9 +426,10 @@
       sc += Math.min(4, sum);
     }
     if (fb.categories && fb.categories[d.category]) sc += Math.min(4, fb.categories[d.category] * 0.6);
-    // 糖水/甜品饮品不当正餐推：用户没表达甜品意图时降权
+    // 糖水/甜品饮品不当正餐推：用户没表达甜品意图时降权。
+    // 数字热量硬上限下加重惩罚：极低上限时优先把有限的名额留给正餐，甜品只在没有正餐可满足时出现。
     const wantDessert = p.preferCat.includes("甜品饮品") || p.wantFlavors.includes("甜");
-    if (d.category === "甜品饮品" && !wantDessert) sc -= 8;
+    if (d.category === "甜品饮品" && !wantDessert) sc -= p.maxCalHard ? 40 : 8;
     // 轻食意图：轻食档口/轻食菜强加权；包子粥等低卡早餐不再冒充轻食
     if (p.lightIntent) {
       if (isLightDish(d)) sc += 30;
