@@ -790,6 +790,7 @@
     Object.keys(favTimers).forEach((k) => { clearTimeout(favTimers[k]); delete favTimers[k]; });
     const cards = data.cards || [];
     const multi = cards.length > 1;
+    const shortfall = data.shortfall || null;
     const conflicts = data.conflicts || [];
     const canCompare = conflicts.some((c) => c.type === "荤素");
     const conflictHTML = conflicts.length
@@ -800,12 +801,15 @@
       : "";
     els.result.innerHTML = `
       ${conflictHTML}
-      <div class="card-stack${multi ? " is-multi" : ""}">${cards.map((c, i) => cardHTML(c, i, cards.length)).join("")}</div>
-      ${multi ? `<div class="card-dots" aria-label="三张卡切换">${cards.map((_, i) => `<button type="button" class="card-dot${i === 0 ? " is-on" : ""}" data-dot="${i}" aria-label="第 ${i + 1} 张"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>
-      <p class="swipe-hint">左右滑动，看看另外两张</p>` : ""}
-      <div class="group-actions">
+      ${shortfall ? `<div class="conflict-note"><span>${icon("info", 15)}${shortfall.got
+        ? `只找到 ${shortfall.got} 道 ${shortfall.maxCal} kcal 以内的菜`
+        : `没有 ${shortfall.maxCal} kcal 以内的菜，把上限放宽一点再试`}</span></div>` : ""}
+      ${cards.length ? `<div class="card-stack${multi ? " is-multi" : ""}">${cards.map((c, i) => cardHTML(c, i, cards.length)).join("")}</div>` : ""}
+      ${multi ? `<div class="card-dots" aria-label="${cards.length} 张卡切换">${cards.map((_, i) => `<button type="button" class="card-dot${i === 0 ? " is-on" : ""}" data-dot="${i}" aria-label="第 ${i + 1} 张"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>
+      <p class="swipe-hint">左右滑动，看看另外 ${cards.length - 1} 张</p>` : ""}
+      ${cards.length ? `<div class="group-actions">
         <button class="ghost-btn pinch" data-action="reroll">${icon("refresh-cw", 16)}${multi ? "整组换一个" : "换一个"}</button>
-      </div>`;
+      </div>` : ""}`;
     focusResult();
     state.lastCards = cards;
     // 三卡横滑没有页码时，评委大概率只看得到第一张 —— 用圆点把「还有两张」摆到明面上
@@ -2027,11 +2031,18 @@
     els.pref.value = String(text == null ? "" : text);
     els.pref.dispatchEvent(new Event("input"));
   }
-  // 探索页的「带着剩余热量去推荐」：关掉弹窗、切回推荐页、写入偏好并滚到输入面板
-  function goRecommend(text) {
+  // 探索页的「带着剩余热量去推荐」：关掉弹窗、切回推荐页、写入偏好。
+  // opts.decide=true 时直接开抽，用户不用再点一次「替我决定！」。
+  function goRecommend(text, opts) {
+    const o = opts || {};
     while (modalStack.length) closeModal(modalStack[modalStack.length - 1]);
     if (text != null) setPref(text);
     setMode("normal");
+    if (o.decide) {
+      // 结果卡会自己滚进视野（focusResult），这里不再抢滚动
+      roll();
+      return;
+    }
     setTimeout(() => {
       const panel = document.querySelector("#normalView .panel");
       if (panel) scrollToEl(panel, 12);

@@ -94,8 +94,42 @@
     return modal;
   }
 
+  // —— 焦点保活 ——
+  // 每次交互都整块 innerHTML 重渲染，原按钮被销毁，焦点会掉到 BODY。
+  // 渲染前先把当前操作控件换算成稳定标识，渲染后按标识把焦点还给同款控件；
+  // 找不到对应控件（比如那一行已被删除）时保持不动，不抢焦点。
+  const FOCUS_SELECTOR = "[data-day-toggle],[data-goal],[data-del],[data-pick-open],[data-pick-close],[data-pick-add],[data-go],[data-share],[data-close]";
+  function focusKeyOf(el) {
+    if (!el || typeof el.closest !== "function") return null;
+    const day = el.closest("[data-day-toggle]");
+    if (day) return "day:" + day.getAttribute("data-day-toggle");
+    const goal = el.closest("[data-goal]");
+    if (goal) return "goal:" + goal.getAttribute("data-goal");
+    const del = el.closest("[data-del]");
+    if (del) return "del:" + del.getAttribute("data-del");
+    const pickAdd = el.closest("[data-pick-add]");
+    if (pickAdd) return "pick-add:" + pickAdd.getAttribute("data-pick-add");
+    if (el.closest("[data-pick-open]")) return "pick-open";
+    if (el.closest("[data-pick-close]")) return "pick-close";
+    if (el.closest("[data-go]")) return "go";
+    if (el.closest("[data-share]")) return "share";
+    if (el.closest("[data-close]")) return "close";
+    return null;
+  }
+  function focusByKey(key) {
+    if (!key || !modal) return;
+    const nodes = modal.querySelectorAll(FOCUS_SELECTOR);
+    for (let i = 0; i < nodes.length; i++) {
+      if (focusKeyOf(nodes[i]) === key) {
+        try { nodes[i].focus({ preventScroll: true }); } catch (e) { nodes[i].focus(); }
+        return;
+      }
+    }
+  }
+
   // —— 渲染 ——
   function render() {
+    const keepFocus = focusKeyOf(document.activeElement);
     const days = weekDays(new Date());
     const keys = days.map(keyOf);
     const todayKey = keyOf(new Date());
@@ -254,6 +288,7 @@
       `<div class="diary-days">${dayRows}</div>` +
       noteHtml(all, byDay, keys) + shareHtml
     );
+    focusByKey(keepFocus);
   }
 
   function pickerHtml() {
@@ -430,7 +465,7 @@
       return;
     }
     entry = null; // goRecommend 会把弹窗栈一起关掉
-    APP.goRecommend("低卡，今天还想吃 " + remaining + " kcal 以内");
+    APP.goRecommend("低卡，今天还想吃 " + remaining + " kcal 以内", { decide: true });
   }
 
   // —— 分享卡：系统字体 + 原生 canvas，不引第三方库 ——

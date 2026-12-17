@@ -55,7 +55,7 @@
     // 叠词先归一：肉肉 → 肉，方便意图词表命中
     const s = (text || "").replace(/(肉|菜|辣|甜|面|汤|粥)\1/g, "$1").toLowerCase();
     const p = {
-      maxPrice: null, maxCal: null,
+      maxPrice: null, maxCal: null, maxCalHard: false,
       noSpicy: false, wantSpicy: false, wantVeg: false, wantMeat: false, lightIntent: false,
       preferCat: [], preferTaste: [], preferTag: [], avoid: [], avoidCats: [], avoidFlavors: [],
       keyword: "",
@@ -71,6 +71,21 @@
     if (/减肥|减脂|瘦身|轻食|低卡|低脂|沙拉|卡路里|热量|控卡|轻负担|健身餐/.test(s)) {
       p.lightIntent = true;
       p.maxCal = 700;
+    }
+    // 数字热量上限：「300 kcal 以内 / 500 千卡以下」。
+    // 只认“以内/以下/之内”，避免把“今天吃了 800 kcal”读成预算；
+    // 命中后标记为硬上限，后面逐级放宽时不允许把它丢掉。
+    {
+      const capRe = /(\d{2,4})\s*(?:kcal|千卡|大卡|卡)\s*(?:以内|以下|之内)/g;
+      let cap;
+      while ((cap = capRe.exec(s))) {
+        const n = Number(cap[1]);
+        if (!(n >= 150 && n <= 3000)) continue;
+        const before = s.slice(Math.max(0, cap.index - 8), cap.index);
+        if (/(吃了|已吃|摄入|早餐|午餐|晚餐|早饭|午饭|晚饭)/.test(before)) continue;
+        p.maxCal = Math.min(p.maxCal == null ? Infinity : p.maxCal, n);
+        p.maxCalHard = true;
+      }
     }
     // 否定片段等长掩码：索引与原句对齐，“不能吃辣”掩掉后不再误中“能吃辣”
     const masked = s.replace(new RegExp(`[^，,。、\\s！？]*(?:${NEG_GROUP})[^，,。、\\s！？]*`, "g"), (m) => " ".repeat(m.length));
@@ -144,8 +159,9 @@
     // 否则“想吃肉”会被收窄成菜名带“肉”的 355 道，“吃素”只剩 28 道——都不是用户的本意。
     const core = s
       .replace(/[^，,。、\s！？]*(?:不想|不吃|不喝|不要|别|忌|不喜欢|不爱吃|吃不了|受不了|不能)[^，,。、\s！？]*/g, "")
-      .replace(/\d+(?:\.\d+)?\s*(?:元|块|rmb|￥|¥)|预算|减肥|减脂|瘦身|降重/g, "")
+      .replace(/\d+(?:\.\d+)?\s*(?:元|块|rmb|￥|¥|kcal|千卡|大卡|卡)|预算|减肥|减脂|瘦身|降重/g, "")
       .replace(/想吃肉|想吃点肉|来点肉|无肉不欢|荤一点|大口吃肉|吃素|素食|素一点|无辣不欢|能吃辣|爱吃辣|辣一点|重口|清淡|养生|健康|低卡|低脂|轻食|控卡|轻负担|健身餐|高蛋白|健身|增肌|性价比|实惠|划算|便宜|省钱/g, "")
+      .replace(/以内|以下|之内/g, "")
       .replace(/想吃|想喝|喝点|来碗|来份|来个|来点|吃点|给我|替我|帮我|决定|早餐|午餐|晚餐|宵夜|今天|明天|一下|一点|随便|都行|什么|啥|口味/g, "")
       .replace(/[，,。、\s！？]/g, "")
       .replace(/[吃喝]/g, "")
@@ -226,6 +242,8 @@
     return pool.filter((d) => {
       if (p.maxPrice != null && d.price > p.maxPrice) return false;
       if (p.maxCal != null && dishCal(d) > p.maxCal) return false;
+      // 硬上限下热量未知的菜不能被当成 0 kcal 放行
+      if (p.maxCalHard && dishCal(d) <= 0) return false;
       // v2.3.1：辣度不能只看 spicy 字段 —— 库里 73 道菜 flavors 标了辣但 spicy=0
       // （椒麻抄手、藤椒渔粉、椒麻藤椒鸡…），只查 spicy 会让“不能吃辣”漏掉它们。
       if (p.noSpicy && (d.spicy > 0 || dishFlavors(d).includes("辣"))) return false;
@@ -233,7 +251,8 @@
         && dishFlavors(d).some((f) => p.avoidFlavors.includes(f))) return false;
       if (p.wantVeg && !isVeg(d)) return false;
       if (p.wantMeat && !isMeat(d)) return false;
-      if (p.lightIntent && !isLightDish(d)) return false;
+      // 数字热量上限是硬约束：降级“轻食”只做排序加权，不再把非轻食菜一刀切掉
+      if (p.lightIntent && !p.maxCalHard && !isLightDish(d)) return false;
       // 面类制品整体排除：品类为面食，或名字带面/粉类字样（覆盖跨品类挂靠的 32 道）
       if (p.avoidCats && p.avoidCats.includes("面食") && isNoodleLike(d)) return false;
       if (p.avoid.length) {
@@ -270,6 +289,8 @@
     ];
     for (const [key, fallback] of order) {
       if (pool.length) break;
+      // 用户明确写的热量上限（“300 kcal 以内”）不允许被放宽
+      if (key === "maxCal" && p.maxCalHard) continue;
       const val = p[key];
       if (val == null || val === false || (Array.isArray(val) && !val.length)) continue;
       p[key] = fallback;
@@ -574,7 +595,8 @@
     for (let i = 0; i < cardCount; i++) {
       const candBase = base.filter((d) => !usedStalls.has(d.stall));
       let pool = filterWithRelax(prefs, candBase, droppedKeys);
-      if (!pool.length) pool = candBase.slice();
+      // 硬热量上限下宁可少给卡，也不要绕过上限从全库兜底
+      if (!pool.length && !prefs.maxCalHard) pool = candBase.slice();
       // 滑窗约束：单卡最近 10 次同档口 ≤1；3 卡模式 ≤3
       const winPool = pool.filter((d) => (windowCounts[d.stall] || 0) < limit);
       let finalPool = winPool;
@@ -626,8 +648,8 @@
       });
     }
 
-    if (!cards.length) {
-      // 极端兜底：全库随机一张，保证页面不空
+    if (!cards.length && !prefs.maxCalHard) {
+      // 极端兜底：全库随机一张，保证页面不空（硬热量上限时不用，避免超预算）
       const dish = rand(all);
       cards.push({
         dish,
@@ -638,7 +660,10 @@
       });
     }
 
-    return { code: 0, data: { cards, windowRelaxed, conflicts: prefs.conflicts || [] } };
+    const shortfall = prefs.maxCalHard && cards.length < cardCount
+      ? { maxCal: prefs.maxCal, got: cards.length, want: cardCount }
+      : null;
+    return { code: 0, data: { cards, windowRelaxed, conflicts: prefs.conflicts || [], shortfall } };
   }
 
   // 兼容旧调用（单卡）
