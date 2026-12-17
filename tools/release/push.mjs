@@ -77,20 +77,47 @@ async function waitForRun(sha) {
   return seen;
 }
 
+// 推送后工作流要几秒才出现在列表里，先等它注册，别急着判定“没触发”
+async function findRunSoon(sha, waitMs = 60000) {
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    const runs = listRuns();
+    if (!runs) return null;
+    const mine = runs.filter((x) => x.headSha === sha);
+    if (mine.length) return mine[0];
+    await sleep(5000);
+  }
+  return null;
+}
+
+// 本地就能判断这次推送会不会触发 Pages：只有站点目录和 workflow 本身在 paths 里
+function changedFiles(prev, head) {
+  if (!prev || prev === head) return null;
+  const r = run('git', ['diff', '--name-only', prev, head]);
+  if (r.code !== 0) return null;
+  return r.out.split(/\r?\n/).filter(Boolean);
+}
+function shouldDeploy(files) {
+  if (!files) return true; // 拿不到变更就先按“会触发”处理
+  return files.some((f) => f.startsWith('what-to-eat/') || f === '.github/workflows/pages.yml');
+}
+
 async function main() {
   const head = run('git', ['rev-parse', 'HEAD']).out;
+  const prev = run('git', ['rev-parse', 'origin/main']).out;
   if (!(await push())) process.exit(1);
 
-  const runs = listRuns();
-  if (!runs) return;
-
-  // 只改文档时不会触发 Pages（paths 过滤），这里直接说明并退出
-  if (!runs.some((x) => x.headSha === head)) {
-    log('这个提交没有触发 Deploy Pages（只改了文档/配置），无需等待');
+  if (!shouldDeploy(changedFiles(prev, head))) {
+    log('改动里没有站点文件，Deploy Pages 不会触发，无需等待');
     return;
   }
 
-  let deploy = await waitForRun(head);
+  let deploy = await findRunSoon(head);
+  if (!deploy) {
+    log('60 秒内没看到 Deploy Pages 运行，请到 Actions 页确认：https://github.com/youcheng10d/what-to-eat/actions');
+    process.exit(1);
+  }
+  deploy = await waitForRun(head);
   if (!deploy) {
     log(`等待部署超时：https://github.com/youcheng10d/what-to-eat/actions`);
     process.exit(1);
