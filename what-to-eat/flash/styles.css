@@ -728,3 +728,49 @@ body.modal-open { overflow: hidden; }
 .pinch.is-pinching,
 .pinch.is-pinching:hover:not(:disabled) { transform: scale(0.955); }
 .help-emoji { font-size: 14px; line-height: 1; }
+
+/* ================= v2.5：小屏可用性修复（与 Pro 同步） ================= */
+
+/* 口味档案：标题与「先跳过 / 保存偏好」常驻，只有中间的表单滚动。 */
+#profileModal .modal-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 88vh;
+}
+#profileModal .modal-head { flex: none; }
+#profileModal .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#profileModal .modal-foot {
+  flex: none;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+#profileModal .modal-foot .ghost-btn,
+#profileModal .modal-foot .decide { min-height: 44px; }
+
+/* 短视口（<=720px 高）的首页：压缩配图与节奏，让「替我决定！」进入首屏。 */
+@media (max-height: 720px) and (max-width: 899px) {
+  .app { padding-top: 12px; gap: 10px; }
+  .top .logo { width: 32px; height: 32px; border-radius: 12px; }
+  .top .logo svg { width: 18px; height: 18px; }
+  .top h1 { font-size: 30px; letter-spacing: 1px; }
+  .date { margin-top: 2px; font-size: 12.5px; }
+  .hero { aspect-ratio: auto; height: 100px; }
+  .panel { padding: 12px; }
+  .panel label { margin-bottom: 6px; }
+  #pref { padding: 10px 12px; height: 54px; }
+  .chips { margin-top: 8px; gap: 6px; }
+  .pref-foot { margin-top: 8px; gap: 6px; }
+  .decide { padding: 12px; font-size: 20px; }
+}
+@media (max-height: 620px) and (max-width: 899px) {
+  .hero { display: none; }
+}
