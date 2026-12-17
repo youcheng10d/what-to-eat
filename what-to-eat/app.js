@@ -158,10 +158,17 @@
       }
     }
   }
-  // 供食记补记/删除使用：只动食记，不改「今天吃过」与推荐权重
+  // 供食记补记/撤销删除使用：食记与「今天吃过」、吃过次数保持一致。
+  // 反馈权重（档口/口味/品类）不动：它记录的是点击行为，而且旧版补录入食记的种子条目
+  // 本来就没有对应的权重，在这里回滚会让计数漂移。
+  function diarySyncId(v) {
+    if (v == null) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : v;
+  }
   function addDiaryEntry(entry) {
     if (!entry || !entry.date || !entry.name) return;
-    state.diary.push({
+    const record = {
       date: String(entry.date),
       id: entry.id,
       name: String(entry.name),
@@ -170,9 +177,17 @@
       stall: entry.stall || "",
       category: entry.category || "",
       time: Number(entry.time) || Date.now(),
-    });
+    };
+    state.diary.push(record);
     if (state.diary.length > 400) state.diary = state.diary.slice(-400);
     saveJSON("wte.diary", state.diary);
+    // 补记到今天 = 今天吃过：从推荐池排除，并让卡片上的「吃过 n 次」对得上
+    const id = diarySyncId(record.id);
+    if (record.date === todayKey() && id != null) {
+      addEatenToday(id);
+      state.dishCount[id] = (state.dishCount[id] || 0) + 1;
+      saveJSON("wte.dishCount", state.dishCount);
+    }
   }
   function removeDiaryEntry(entry) {
     if (!entry) return null;
@@ -180,6 +195,18 @@
     if (i < 0) return null;
     const [removed] = state.diary.splice(i, 1);
     saveJSON("wte.diary", state.diary);
+    const id = diarySyncId(removed.id);
+    if (removed.date === todayKey() && id != null) {
+      checkDayReset();
+      // 同一道菜今天可能记了两次：只有最后一条被删掉时才恢复推荐资格
+      const stillToday = state.diary.some((x) => x && x.date === removed.date && String(x.id) === String(removed.id));
+      if (!stillToday && Array.isArray(state.eatenToday.ids)) {
+        state.eatenToday.ids = state.eatenToday.ids.filter((x) => String(x) !== String(id));
+        saveJSON("wte.eatenToday", state.eatenToday);
+      }
+      state.dishCount[id] = Math.max(0, (state.dishCount[id] || 0) - 1);
+      saveJSON("wte.dishCount", state.dishCount);
+    }
     return removed;
   }
 

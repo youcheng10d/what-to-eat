@@ -359,7 +359,8 @@
       return;
     }
     render();
-    APP.toast("已删除", {
+    // 今天的记录删除后会从「今天吃过」里移除，这道菜重新回到推荐池
+    APP.toast(target.date === keyOf(new Date()) ? "已删除，已放回推荐池" : "已删除", {
       label: "撤销",
       run: () => {
         APP.addDiaryEntry(removed);
@@ -419,7 +420,7 @@
     });
     picker = { open: false, loading: false, error: false, items: [] };
     render();
-    APP.toast(`已补记 ${APP.esc(d.name)}`);
+    APP.toast(`已补记 ${APP.esc(d.name)}，今天不再推荐它`);
   }
 
   function goWithRemaining() {
