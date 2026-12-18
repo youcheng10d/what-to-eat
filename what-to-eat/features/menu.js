@@ -124,7 +124,7 @@
   }
 
   // —— 生成：逐天调用 recommend，已选 dish.id 加入 excludeIds ——
-  async function fetchOne(ctx, excludeIds) {
+  async function fetchOne(ctx, excludeIds, menuCtx) {
     // 失败/重复都只重试一次，仍不成则这一天留空
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -132,6 +132,7 @@
           ...ctx,
           mode: 1,
           excludeIds: Array.from(excludeIds),
+          menuCtx: menuCtx || null,
         });
         const card = res && res.data && res.data.cards && res.data.cards[0];
         const dish = card && card.dish;
@@ -157,8 +158,18 @@
     const excludeIds = new Set([...(a.context().excludeIds || []), ...(extraExclude || [])]);
     try {
       const ctx = a.context();
+      let prevDish = null;
       for (let i = 0; i < DAYS.length; i++) {
-        const hit = await fetchOne(ctx, excludeIds);
+        // 理由服务“排菜”：把前一天点了什么告诉推荐层，别再五天同一句
+        const prevFlavors = prevDish
+          ? (Array.isArray(prevDish.flavors) ? prevDish.flavors : String(prevDish.flavors || "").split("|").filter(Boolean))
+          : [];
+        const hit = await fetchOne(ctx, excludeIds, {
+          day: DAYS[i],
+          prevDay: i > 0 ? DAYS[i - 1] : "",
+          prevStall: prevDish ? prevDish.stall : "",
+          prevFlavors,
+        });
         if (hit) excludeIds.add(hit.dish.id);
         rows.push({
           day: DAYS[i],
@@ -166,6 +177,7 @@
           reason: (hit && hit.reason) || "",
           picked: false,
         });
+        prevDish = hit ? hit.dish : null;
         renderLoading(i + 1);
       }
       lastAt = new Date().toLocaleString("zh-CN", { hour12: false });

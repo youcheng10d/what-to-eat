@@ -575,17 +575,22 @@
     const barW = (right - left - gap * 6) / 7;
     m.days.forEach((d, i) => {
       const x = left + (barW + gap) * i;
-      ctx.fillStyle = "rgba(194, 65, 12, 0.06)";
-      roundRect(ctx, x, chartTop, barW, chartBottom - chartTop, 16);
-      ctx.fill();
       const c = m.dayCal[i];
       const h = chartMax && c > 0 ? Math.max(10, Math.round((c / chartMax) * (chartBottom - chartTop - 6))) : 0;
       if (h > 0) {
+        ctx.fillStyle = "rgba(194, 65, 12, 0.06)";
+        roundRect(ctx, x, chartTop, barW, chartBottom - chartTop, 16);
+        ctx.fill();
         const g = ctx.createLinearGradient(0, chartBottom - h, 0, chartBottom);
         g.addColorStop(0, "#f0a26a");
         g.addColorStop(1, "#c2410c");
         ctx.fillStyle = g;
         roundRect(ctx, x, chartBottom - h, barW, h, 14);
+        ctx.fill();
+      } else {
+        // 没吃的天只画一条底线：满高的浅色槽会被读成“每天都吃了很多”
+        ctx.fillStyle = "rgba(194, 65, 12, 0.18)";
+        roundRect(ctx, x + barW * 0.22, chartBottom - 6, barW * 0.56, 6, 3);
         ctx.fill();
       }
       drawText(ctx, DAY_NAMES[i], x + barW / 2, 952, 26, 400, "#a06a45", "center");
@@ -607,6 +612,74 @@
     drawText(ctx, "每天吃什么，不用再纠结", right, 1216, 26, 400, "#b08a6a", "right");
   }
 
+  // 预览层：iOS Safari / 微信内置浏览器对 a.download 支持差，生成后先给图，
+  // 让用户能长按保存；支持 Web Share 的话直接调系统分享面板。
+  function showSharePreview(url, blob, filename) {
+    const old = document.getElementById("sharePreview");
+    if (old) old.remove();
+    let file = null;
+    try {
+      file = blob && typeof File === "function" ? new File([blob], filename, { type: "image/png" }) : null;
+    } catch (e) { file = null; }
+    let canShare = false;
+    try {
+      canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    } catch (e) { canShare = false; }
+
+    const wrap = document.createElement("div");
+    wrap.id = "sharePreview";
+    wrap.className = "share-preview";
+    wrap.innerHTML = `
+      <div class="share-preview-backdrop" data-close="1"></div>
+      <div class="share-preview-sheet" role="dialog" aria-modal="true" aria-label="分享卡预览">
+        <div class="share-preview-head">
+          <strong>分享卡预览</strong>
+          <button type="button" class="modal-x" data-close="1" aria-label="关闭">❌</button>
+        </div>
+        <img class="share-preview-img" src="${url}" alt="本周食记分享卡">
+        <p class="share-preview-tip">长按图片保存，或用下面的按钮</p>
+        <div class="share-preview-actions">
+          ${canShare ? '<button type="button" class="decide compact" data-act="share">分享</button>' : ""}
+          <button type="button" class="ghost-btn compact" data-act="download">下载图片</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+
+    const close = () => {
+      wrap.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      document.removeEventListener("keydown", onKey);
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+
+    wrap.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) { close(); return; }
+      const act = e.target.closest("[data-act]");
+      if (!act) return;
+      if (act.dataset.act === "download") {
+        try {
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          a.rel = "noopener";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          APP.toast("已开始下载");
+        } catch (err) {
+          APP.toast("下载失败，长按图片保存试试");
+        }
+        return;
+      }
+      if (act.dataset.act === "share" && file) {
+        navigator.share({ files: [file], title: "本周食记", text: "这周吃了什么" })
+          .then(close)
+          .catch(() => { /* 用户取消分享不算失败 */ });
+      }
+    });
+  }
+
   function shareCard() {
     const m = shareData();
     let canvas;
@@ -624,33 +697,15 @@
     }
 
     const filename = `本周食记-${m.keys[0]}.png`;
-    const download = (url) => {
-      if (!url) { APP.toast("分享卡生成失败，请稍后再试"); return; }
-      try {
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        a.rel = "noopener";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } catch (e) {
-        APP.toast("分享卡生成失败，请稍后再试");
-        return;
-      }
-      APP.toast("分享卡已生成");
-    };
-
     try {
       if (typeof canvas.toBlob === "function") {
         canvas.toBlob((blob) => {
           if (!blob) { APP.toast("分享卡生成失败，请稍后再试"); return; }
-          const url = URL.createObjectURL(blob);
-          download(url);
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          showSharePreview(URL.createObjectURL(blob), blob, filename);
         }, "image/png");
       } else {
-        download(canvas.toDataURL("image/png"));
+        const url = canvas.toDataURL("image/png");
+        showSharePreview(url, null, filename);
       }
     } catch (e) {
       APP.toast("分享卡生成失败，请稍后再试");

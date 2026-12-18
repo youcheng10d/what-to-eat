@@ -409,3 +409,17 @@
   #diaryModal .modal-sheet,
   #diaryModal .modal-backdrop { transition: none; }
 }
+
+/* —— 分享卡预览层（生成后先给图，长按保存 / 系统分享 / 下载） —— */
+.share-preview { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; }
+.share-preview-backdrop { position: absolute; inset: 0; background: rgba(43, 26, 16, 0.55); }
+.share-preview-sheet {
+  position: relative; width: min(92vw, 380px); max-height: 90vh; overflow: auto;
+  background: #fffdf9; border-radius: 20px; padding: 14px 14px 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+.share-preview-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+.share-preview-img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border); background: #fff; }
+.share-preview-tip { margin: 10px 0 12px; text-align: center; font-size: 12px; color: var(--text-sub); }
+.share-preview-actions { display: flex; gap: 10px; }
+.share-preview-actions > button { flex: 1; min-height: 44px; }
