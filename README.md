@@ -125,17 +125,13 @@ Flash 不是残版：完整推荐、口味档案、单卡/三卡、收藏悬浮�
 
 ## 界面速览
 
-| 首页 | 一键决定 | 冲突处理 |
-| --- | --- | --- |
-| <img src="docs/images/fig18-home.png" width="200"> | <img src="docs/images/fig02-card.jpg" width="200"> | <img src="docs/images/fig04-verdict.jpg" width="200"> |
+| 首页 | 一键决定 | 冲突处理 | 口味档案 | AI 营养拆解 |
+| --- | --- | --- | --- | --- |
+| <img src="docs/images/fig18-home.png" width="170"> | <img src="docs/images/fig02-card.jpg" width="170"> | <img src="docs/images/fig04-verdict.jpg" width="170"> | <img src="docs/images/fig08-profile.jpg" width="170"> | <img src="docs/images/fig12-nutrition.jpg" width="170"> |
 
-| 口味档案 | AI 营养拆解 | 食堂罗盘 |
-| --- | --- | --- |
-| <img src="docs/images/fig08-profile.jpg" width="200"> | <img src="docs/images/fig12-nutrition.jpg" width="200"> | <img src="docs/images/fig19-oracle.png" width="200"> |
-
-| 探索页 | 淘汰赛 | 本周食记 |
-| --- | --- | --- |
-| <img src="docs/images/fig15-explore.png" width="200"> | <img src="docs/images/fig16-pk.png" width="200"> | <img src="docs/images/fig17-diary.png" width="200"> |
+| 食堂罗盘 | 探索页 | 淘汰赛 | 本周食记 | 一周菜单 |
+| --- | --- | --- | --- | --- |
+| <img src="docs/images/fig19-oracle.png" width="170"> | <img src="docs/images/fig15-explore.png" width="170"> | <img src="docs/images/fig16-pk.png" width="170"> | <img src="docs/images/fig17-diary.png" width="170"> | <img src="docs/images/fig20-menu.png" width="170"> |
 
 ---
 
