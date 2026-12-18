@@ -1,0 +1,118 @@
+// AI 可达性回归：/health 探测、离线降级提速、恢复后不被本地缓存锁死。
+// 背景：体检报告实测大陆网络下 *.workers.dev 常连不上，页面会先空转 2.5s（罗盘）/ 12s（看脸）
+// 才告诉用户“AI 没连上”。现在先探一次健康状态：已知离线就直接走本地，并写当日缓存。
+import fs from "node:fs";
+import vm from "node:vm";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const src = fs.readFileSync(path.join(ROOT, "what-to-eat/ai.js"), "utf8");
+
+function boot({ worker = "", fetchImpl }) {
+  const store = new Map();
+  const localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  };
+  const window = { WTE_AI_CONFIG: worker ? { worker } : {} };
+  const sandbox = {
+    window, localStorage, console, navigator: { onLine: true },
+    setTimeout, clearTimeout, AbortController, fetch: fetchImpl,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(src, sandbox, { filename: "ai.js" });
+  return sandbox.window.AI;
+}
+
+let failed = 0;
+const check = (name, cond, detail) => {
+  console.log((cond ? "PASS  " : "FAIL  ") + name + (cond ? "" : `：${detail}`));
+  if (!cond) failed++;
+};
+
+// 1) 没配 Worker：本地模式，不该发任何请求
+{
+  const AI = boot({ fetchImpl: async () => { throw new Error("不该发请求"); } });
+  const h = await AI.health();
+  check("未配置时 status=unconfigured", AI.status() === "unconfigured" && h.state === "unconfigured", AI.status());
+  const t0 = Date.now();
+  const r = await AI.oracle("高数要挂了");
+  check("未配置时罗盘直接本地签", r.source === "local" && Date.now() - t0 < 100, `${r.source} ${Date.now() - t0}ms`);
+}
+
+// 2) 配了 Worker 但连不上：探测只打 /health，罗盘与看脸都不再空等
+{
+  let healthCalls = 0;
+  const AI = boot({
+    worker: "https://example.invalid",
+    fetchImpl: async (url) => {
+      healthCalls++;
+      if (String(url).endsWith("/health")) throw new Error("ECONNREFUSED");
+      throw new Error("unexpected " + url);
+    },
+  });
+  const h = await AI.health();
+  check("连不上时 health=offline", h.state === "offline", h.state);
+  check("探测只打 /health", healthCalls === 1, String(healthCalls));
+  const t1 = Date.now();
+  const r1 = await AI.oracle("高数要挂了");
+  const t2 = Date.now();
+  const r2 = await AI.oracle("高数要挂了");
+  check("离线时罗盘不撞 22s 超时", r1.source === "local" && t2 - t1 < 100, `${r1.source} ${t2 - t1}ms`);
+  check("离线时本地签写当日缓存，第二次秒出", /cache/.test(r2.source), r2.source);
+  const p0 = Date.now();
+  const p = await AI.portrait("data:image/jpeg;base64,xxx");
+  check("离线时看脸直接切手动", p.source === "offline" && Date.now() - p0 < 100, `${p.source} ${Date.now() - p0}ms`);
+}
+
+// 3) Worker 正常：拿到 AI 解签并写缓存
+{
+  const AI = boot({
+    worker: "https://ok.example",
+    fetchImpl: async (url, init) => {
+      if (String(url).endsWith("/health")) return { ok: true, json: async () => ({ ok: true, text: true, vision: true }) };
+      if (String(url).endsWith("/oracle")) {
+        const body = JSON.parse(init.body);
+        return { ok: true, json: async () => ({ sign: "先吃饱", topic: "考试", category: "盖浇饭", tags: ["管饱"], flavors: [], avoid: [], why: `针对「${body.text}」` }) };
+      }
+      throw new Error("unexpected " + url);
+    },
+  });
+  const h = await AI.health();
+  check("正常时 health=online", h.state === "online" && h.detail.text && h.detail.vision, JSON.stringify(h));
+  const r = await AI.oracle("高数要挂了");
+  check("正常时拿到 AI 解签", r.source === "ai" && r.sign === "先吃饱", r.source);
+  const r2 = await AI.oracle("高数要挂了");
+  check("AI 签写缓存", /ai-cache/.test(r2.source), r2.source);
+}
+
+// 4) 网络恢复后，同一句话不能被离线缓存锁死
+{
+  let online = false;
+  const AI = boot({
+    worker: "https://flaky.example",
+    fetchImpl: async (url) => {
+      if (String(url).endsWith("/health")) {
+        if (!online) throw new Error("down");
+        return { ok: true, json: async () => ({ ok: true, text: true, vision: false }) };
+      }
+      if (String(url).endsWith("/oracle")) return { ok: true, json: async () => ({ sign: "恢复了", topic: "", category: "", tags: [], flavors: [], avoid: [] }) };
+      throw new Error("unexpected " + url);
+    },
+  });
+  await AI.health();
+  const first = await AI.oracle("月底没钱");
+  check("断网时先落本地签", first.source === "local", first.source);
+  online = true;
+  await AI.health({ force: true });
+  const second = await AI.oracle("月底没钱");
+  check("网络恢复后同一句话能拿到 AI 签", second.source === "ai", second.source);
+}
+
+if (failed) {
+  console.error(`\n${failed} 项回归失败`);
+  process.exit(1);
+}
+console.log("\nAI 可达性回归全部通过");

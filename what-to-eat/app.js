@@ -732,6 +732,9 @@
     const pickLabel = eaten > 0 ? `吃过 ${eaten} 次` : "就这个";
     // 热量统一用成分表估算值，和「AI 拆解」面板里的总数是同一个数
     const cal = window.AI && window.AI.calOf ? window.AI.calOf(d) : d.cal;
+    // 低置信（多轮拆解不一致 / 菜名主料没拆出来 / 只有本地规则）照常给数，但必须标出来
+    const calInfo = window.AI && window.AI.calInfo ? window.AI.calInfo(d) : null;
+    const lowCal = !!(calInfo && calInfo.conf === "low");
     // 称重计价：price 是按 400g 估的一份价，牌面单价另存在 unitPrice，两者都要说清楚
     const isWeight = d.pricing === "weight";
     return `
@@ -749,9 +752,9 @@
           </div>
         </div>
         <div class="dish-stats">
-          <div class="stat">${icon("wallet")}<b class="price">¥${d.price}</b><small>${isWeight ? "元·估" : "元"}</small></div>
+          <div class="stat">${icon("wallet")}<b class="price">¥${d.price}</b><small>${isWeight ? "·估" : ""}</small></div>
           <button type="button" class="stat stat-cal" data-action="nutri" data-idx="${idx}" aria-expanded="false" aria-label="查看热量计算依据">
-            ${icon("flame")}<b class="cal-num">${cal}</b><small>kcal</small>
+            ${icon("flame")}<b class="cal-num">${cal}</b><small>kcal${lowCal ? "·估" : ""}</small>
           </button>
         </div>
         ${isWeight ? `<p class="weight-note">牌面 ${d.unitPrice} 元/${d.unit}，按 400g 估一份；实际以称重结算</p>` : ""}
@@ -792,7 +795,8 @@
     const multi = cards.length > 1;
     const shortfall = data.shortfall || null;
     const conflicts = data.conflicts || [];
-    const canCompare = conflicts.some((c) => c.type === "荤素");
+    state.lastConflicts = conflicts;
+    const canCompare = conflicts.some((c) => c.type === "荤素" || c.type === "辣度");
     const conflictHTML = conflicts.length
       ? `<div class="conflict-note">
           <span>${icon("info", 15)}${conflicts.map((c) => c.note).join(" ")}</span>
@@ -981,6 +985,8 @@
         flavorHistory: state.flavorHistory,
         mode,
         novelty,
+        // “换一个”把上一张带上，理由里好写清“和上一张比差在哪”
+        prev: excludeCurrent && state.lastCards[0] ? state.lastCards[0].dish : null,
       }));
       renderResult(res.data);
     } catch (err) {
@@ -1012,9 +1018,14 @@
       mode: 1,
     };
     try {
+      // 荤素冲突比荤素，辣度冲突比辣度（体检报告 P1-3：辣度冲突此前没有“两种都看看”入口）
+      const conflicts = state.lastConflicts || [];
+      const overrides = conflicts.some((c) => c.type === "荤素") || !conflicts.some((c) => c.type === "辣度")
+        ? [{ main: "veg" }, { main: "meat" }]
+        : [{ spicy: "no" }, { spicy: "yes" }];
       const [a, b] = await withSkeleton(1, () => Promise.all([
-        window.API.recommend({ ...args, override: { main: "veg" } }),
-        window.API.recommend({ ...args, override: { main: "meat" } }),
+        window.API.recommend({ ...args, override: overrides[0] }),
+        window.API.recommend({ ...args, override: overrides[1] }),
       ]));
       renderResult({ cards: [a.data.cards[0], b.data.cards[0]].filter(Boolean), conflicts: [] });
     } catch (err) {
@@ -1153,7 +1164,8 @@
   // —— 一、营养拆解 ——
   function nutritionHTML(r) {
     const isAI = String(r.source).indexOf("ai") === 0;
-    const srcLabel = isAI ? "AI 拆解" : "本地估算";
+    const low = r.conf === "low";
+    const srcLabel = isAI ? (low ? "AI 拆解 · 低置信" : "AI 拆解") : "本地估算";
     const rows = r.rows.slice(0, 6);
     const list = rows.map((x) => `
       <li>
@@ -1176,12 +1188,18 @@
     }
     const miss = r.missing && r.missing.length
       ? `<p class="nutri-miss">成分表未收录、未计入：${r.missing.join("、")}</p>` : "";
+    // 置信度摊开讲：高置信给出共识轮数，低置信说清为什么不稳，并声明它不参与热量上限筛选
+    const conf = low
+      ? `<p class="nutri-conf low">低置信 · 仅供参考：${r.lowWhy || "拆解结果不稳定"}。这类条目不参与热量上限筛选。</p>`
+      : (isAI && r.of ? `<p class="nutri-conf ok">${r.of} 轮拆解 ${r.agree} 次一致 · 高置信</p>` : "");
+    const preTip = /ai-pre/.test(String(r.source)) ? ' title="构建期 AI 预计算，不联网"' : "";
     return `
       <p class="nutri-lead">克数按食堂单份校准，热量按成分表相乘</p>
       <div class="nutri-head">
         <div><b>${r.total}</b><small>kcal · 按成分表算</small></div>
-        <span class="nutri-src${isAI ? " is-ai" : ""}">${srcLabel}</span>
+        <span class="nutri-src${isAI ? " is-ai" : ""}${low ? " is-low" : ""}"${preTip}>${srcLabel}</span>
       </div>
+      ${conf}
       <ul class="nutri-list">${list}${more}</ul>
       <details class="nutri-formula">
         <summary>看算式</summary>
@@ -1617,9 +1635,14 @@
     (c.avoid || []).forEach((a) => bits.push("避开" + a));
     const isAI = String(r.source).indexOf("ai") === 0;
     const srcBadge = `<em class="oracle-src${isAI ? " is-ai" : ""}">${isAI ? "AI 解签" : "本地签文"}</em>`;
+    // 离线时把话说在明面上：这不是 AI 解的签，别让用户以为是模型输出
+    const aiState = window.AI && window.AI.status ? window.AI.status() : "unknown";
+    const offlineNote = !isAI && aiState !== "online"
+      ? `<p class="oracle-why">${aiState === "unconfigured" ? "没配 AI 服务，先给你本地签。" : "AI 服务没连上，先给你本地签。"}</p>` : "";
     els.oracleResult.innerHTML = `
       <div class="oracle-card">
         <p class="oracle-sign">「${r.sign}」</p>
+        ${offlineNote}
         ${r.why ? `<p class="oracle-why">${r.why}</p>` : ""}
         <div class="oracle-dish">
           <span class="oracle-kicker">落到这道${srcBadge}</span>
@@ -1866,6 +1889,9 @@
       statusTimer = setTimeout(() => {
         if (els.wheelStatus) els.wheelStatus.hidden = false;
       }, 200);
+      // 已知 AI 离线：本地签立刻就回来，仪式感压到 0.6s + 1.4s 落位，不再空转 5 秒
+      const health = window.AI && window.AI.health ? await window.AI.health() : null;
+      const offline = !health || health.state !== "online";
       // AI 签最多等 2.5 秒：worker 在校园网里常常连不通，ai.js 自己的超时是 22 秒，
       // 直接用会让轮盘空转半分钟。模型实测要 18–28 秒，所以这里基本都会落到本地签；
       // AI 那头回来仍会写进缓存，同一句话下次直接命中。
@@ -1876,7 +1902,7 @@
       clearTimeout(statusTimer);
       statusTimer = null;
       // 模型秒回时轮盘还没转开，先补足 1.2s 再落，避免只抖一下就停
-      await wait(Math.max(0, 1200 - (performance.now() - spinStart)));
+      await wait(Math.max(0, (offline ? 600 : 1200) - (performance.now() - spinStart)));
       if (els.wheelStatus) els.wheelStatus.hidden = true;
       const dish = oraclePool(r.constraints, r.seed);
       oracleLast = { r, dish };
@@ -1912,7 +1938,7 @@
         target += ((base - target) % 360 + 360) % 360;
         // 先起落位动画、再取消无限循环：中间不留空档帧
         const oldAnim = wheelAnim;
-        wheelAnim = spinWheel(cur, target, 2200, "cubic-bezier(0.16, 0.84, 0.24, 1)");
+        wheelAnim = spinWheel(cur, target, offline ? 1400 : 2200, "cubic-bezier(0.16, 0.84, 0.24, 1)");
         if (oldAnim) oldAnim.cancel();
         els.wheel.style.transform = `rotate(${cur}deg)`;
         await wheelAnim.finished;
@@ -1975,6 +2001,17 @@
   });
 
   // —— 五、AI 服务设置 ——
+  const AI_BADGE = {
+    online: "AI 服务 · 在线",
+    offline: "AI 服务 · 离线",
+    unconfigured: "AI 服务 · 未配置",
+    unknown: "AI 服务",
+  };
+  function updateAiBadge(state) {
+    if (!els.aiBtn) return;
+    els.aiBtn.textContent = AI_BADGE[state] || "AI 服务";
+    els.aiBtn.dataset.state = state || "unknown";
+  }
   function openAI() {
     els.aiWorker.value = window.AI.config().worker || "";
     els.aiStatus.hidden = true;
@@ -1991,6 +2028,7 @@
     window.AI.setConfig({ worker: url });
     closeAI();
     toast(url ? "已保存，试试 AI 拆解" : "已切回本地模式");
+    if (window.AI.health) window.AI.health({ force: true }).then((h) => updateAiBadge(h.state)).catch(() => updateAiBadge("offline"));
   });
   els.aiTest.addEventListener("click", async () => {
     const url = els.aiWorker.value.trim().replace(/\/+$/, "");
@@ -2093,6 +2131,11 @@
     const total = (window.DB_REAL && window.DB_REAL.dishes ? window.DB_REAL.dishes : window.DB.dishes).length;
     const elTotal = $("#dishTotal");
     if (elTotal) elTotal.textContent = String(total);
+  }
+  // 启动时探一次 AI 可达性：页脚直接写在线/离线，离线时罗盘与拍照问诊不再空等
+  if (window.AI && window.AI.health) {
+    updateAiBadge(window.AI.status());
+    window.AI.health().then((h) => updateAiBadge(h.state)).catch(() => updateAiBadge("offline"));
   }
   if (!state.profile && !localStorage.getItem("wte.profileSeen")) {
     // 首访档案不抢加载页：boot 收尾后再等 500ms；boot 没加载时 3s 兜底

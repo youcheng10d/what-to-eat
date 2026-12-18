@@ -853,6 +853,10 @@ body.modal-open { overflow: hidden; }
   background: #f1f3f5; color: #6b7280; font-size: 11px;
 }
 .nutri-src.is-ai { background: #e9f7ec; color: #2b8a3e; }
+.nutri-src.is-low { background: #fff4e6; color: #b06000; }
+.nutri-conf { margin: 0 0 10px; font-size: 12px; line-height: 1.6; }
+.nutri-conf.ok { color: var(--success); }
+.nutri-conf.low { color: var(--warning); }
 
 .nutri-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .nutri-line { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
@@ -1200,16 +1204,16 @@ body.modal-open { overflow: hidden; }
 }
 .toast-act:active { transform: scale(0.96); }
 
-/* 命中区补到 40px：原来 13/54 个可点区域偏小，手机上容易点空 */
-.chip { min-height: 40px; display: inline-flex; align-items: center; }
-.mode-tab { min-height: 40px; }
-.ghost-btn.compact { min-height: 40px; }
+/* 命中区补到 44px：原来 13/54 个可点区域偏小，手机上容易点空（体检报告实测 375/320 下只有 40px） */
+.chip { min-height: 44px; display: inline-flex; align-items: center; }
+.mode-tab { min-height: 44px; }
+.ghost-btn.compact { min-height: 44px; }
 
 /* 命中区续：审计里剩下的四个偏小控件 */
 .nutri-toggle { min-height: 44px; }
 .dish-actions .ghost-btn { min-height: 44px; }
 .foot-link { padding: 11px 6px; }
-.toast-act { min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; }
+.toast-act { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; }
 
 /* 罗盘入场：与正经推荐同一套 rise 节奏，逐块浮现而不是整页硬切 */
 #oracleView.is-entering > * { animation: rise 0.5s ease-out both; }
@@ -1331,6 +1335,29 @@ body.modal-open { overflow: hidden; }
 /* 更矮的屏幕（≤620px 高，如 iPhone SE 一代 320×568）：配图让位给主操作 */
 @media (max-height: 620px) and (max-width: 899px) {
   .hero { display: none; }
+}
+
+/* 375×667 这类“刚好差一点”的屏：再压一截，让「替我决定！」和「试试新的！」都完整进首屏 */
+@media (max-height: 700px) and (max-width: 899px) {
+  .app { padding-top: 8px; gap: 8px; }
+  #normalView { gap: 8px; }
+  .hero { height: 72px; }
+  .panel { padding: 10px; }
+  #pref { height: 48px; padding: 8px 12px; }
+  .chips { margin-top: 6px; gap: 5px; }
+  .pref-foot { margin-top: 6px; gap: 5px; }
+  .decide { padding: 10px; font-size: 19px; }
+  .novelty-btn { padding: 9px; }
+}
+
+/* 小屏上的收藏球：收小一圈并贴边一点，少压住偏好面板与卡片右缘 */
+@media (max-width: 420px) {
+  .fav-fab {
+    right: 10px;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    width: 44px;
+    height: 44px;
+  }
 }
 
 

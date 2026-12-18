@@ -50,13 +50,48 @@
     };
   }
 
+  // 否定片段掩码：按标点与转折词切分后再掩。
+  // 旧实现用贪婪前缀 [^，,。、\s！？]*，无标点长句（「想吃辣但是不想吃辣」）会把前半句一起吞掉，
+  // 正向意图检测不到，冲突提示直接失效（体检报告 P1-3）。
+  const CLAUSE_DELIM = /[，,。、\s！？]|但是|不过|然而|可是|却又|却|但|又|然后|而且/g;
+  const NEG_TEST = new RegExp(`(?:${NEG_GROUP})`);
+  function maskNegated(s) {
+    let out = "";
+    let last = 0;
+    CLAUSE_DELIM.lastIndex = 0;
+    let m;
+    while ((m = CLAUSE_DELIM.exec(s))) {
+      const chunk = s.slice(last, m.index);
+      out += (NEG_TEST.test(chunk) ? " ".repeat(chunk.length) : chunk) + m[0];
+      last = m.index + m[0].length;
+    }
+    const tail = s.slice(last);
+    out += NEG_TEST.test(tail) ? " ".repeat(tail.length) : tail;
+    return out;
+  }
+  function dropNegated(s) {
+    let out = "";
+    let last = 0;
+    CLAUSE_DELIM.lastIndex = 0;
+    let m;
+    while ((m = CLAUSE_DELIM.exec(s))) {
+      const chunk = s.slice(last, m.index);
+      if (!NEG_TEST.test(chunk)) out += chunk;
+      out += m[0];
+      last = m.index + m[0].length;
+    }
+    const tail = s.slice(last);
+    if (!NEG_TEST.test(tail)) out += tail;
+    return out;
+  }
+
   // —— 1) 偏好解析：把自然语言拆成结构化条件 ——
   function parsePreferences(text) {
     // 叠词先归一：肉肉 → 肉，方便意图词表命中
     const s = (text || "").replace(/(肉|菜|辣|甜|面|汤|粥)\1/g, "$1").toLowerCase();
     const p = {
       maxPrice: null, maxCal: null,
-      noSpicy: false, wantSpicy: false, wantVeg: false, wantMeat: false, lightIntent: false,
+      noSpicy: false, wantSpicy: false, wantVeg: false, wantMeat: false, lightIntent: false, lightStomach: false, snackIntent: false, mustSpicy: false, soupIntent: false,
       preferCat: [], preferTaste: [], preferTag: [], avoid: [], avoidCats: [], avoidFlavors: [],
       keyword: "",
       conflicts: [],
@@ -73,7 +108,7 @@
       p.maxCal = 700;
     }
     // 否定片段等长掩码：索引与原句对齐，“不能吃辣”掩掉后不再误中“能吃辣”
-    const masked = s.replace(new RegExp(`[^，,。、\\s！？]*(?:${NEG_GROUP})[^，,。、\\s！？]*`, "g"), (m) => " ".repeat(m.length));
+    const masked = maskNegated(s);
 
     const mainConflict = resolveConflict(masked, s, MEAT_RE, VEG_RE, "想吃肉", "不吃肉", "荤素");
     if (mainConflict) {
@@ -132,9 +167,25 @@
     if (/炒菜|小炒|家常菜|下饭/.test(s)) p.preferCat.push("家常小炒");
 
     if (/汤|粥|暖胃/.test(s)) p.preferCat.push("汤粥");
+    // 明确点名汤/粥/羹/煲：先只给汤粥类，池子空了才放宽（放宽会写进 relaxedNote）
+    p.soupIntent = /汤|粥|羹|煲/.test(s);
     // 正向口味/品类只认「没被否定」的片段：否则“不想吃清淡”会被读成想吃清淡，
     // 顺手设上 maxCal=600；“不想吃甜”还会把甜品饮品拉进偏好池。
-    if (/甜|甜品|下午茶|奶茶|糖水|饮料|想喝|喝点/.test(masked)) { p.preferCat.push("甜品饮品"); p.preferTaste.push("甜"); }
+    // “想喝”要看宾语：喝汤/粥/羹/煲是汤粥，只有喝奶茶/饮料/甜水才是甜品饮品。
+    // 实测「想喝点清淡的汤」被整句映射成甜品饮品 + 甜，推出现磨豆浆。
+    const soupDrink = /(?:喝|来)[^，,。、\s！？]{0,6}(?:汤|粥|羹|煲)/.test(masked);
+    if (/甜|甜品|下午茶|奶茶|糖水|饮料/.test(masked) || (/想喝|喝点/.test(masked) && !soupDrink)) {
+      p.preferCat.push("甜品饮品");
+      p.preferTaste.push("甜");
+    }
+    // 胃口不好/没胃口：想吃清淡、热的、易消化的；重油重辣与油炸烧烤只做软降权
+    if (/胃口不好|没胃口|胃口差|胃不舒服|肠胃不舒服|吃不下/.test(s)) {
+      p.lightStomach = true;
+      if (!p.preferTaste.includes("清淡")) p.preferTaste.push("清淡");
+      if (!p.preferCat.includes("汤粥")) p.preferCat.push("汤粥");
+    }
+    // 明说“垫垫 / 只想喝点 / 早餐 / 小吃”时，单品配餐不算凑数
+    p.snackIntent = /垫垫|垫一口|只想喝|喝点东西|早餐|早饭|小吃|零食|随便吃点/.test(s);
     if (/早餐|早上/.test(s)) p.preferCat.push("早餐小吃");
     if (/清淡|养生|健康/.test(masked)) { p.preferTaste.push("清淡"); if (p.maxCal == null) p.maxCal = 600; }
     if (/高蛋白|健身|增肌/.test(s)) p.preferTag.push("高蛋白");
@@ -142,8 +193,7 @@
     // 菜名关键词：先删含否定的片段（防“不想吃辣”提取出“辣”），再删虚词取核心词匹配菜名。
     // 已经交给硬过滤/软偏好的意图词（肉、素、辣、甜、清淡…）要从 core 里剔除，
     // 否则“想吃肉”会被收窄成菜名带“肉”的 355 道，“吃素”只剩 28 道——都不是用户的本意。
-    const core = s
-      .replace(/[^，,。、\s！？]*(?:不想|不吃|不喝|不要|别|忌|不喜欢|不爱吃|吃不了|受不了|不能)[^，,。、\s！？]*/g, "")
+    const core = dropNegated(s)
       .replace(/\d+(?:\.\d+)?\s*(?:元|块|rmb|￥|¥)|预算|减肥|减脂|瘦身|降重/g, "")
       .replace(/想吃肉|想吃点肉|来点肉|无肉不欢|荤一点|大口吃肉|吃素|素食|素一点|无辣不欢|能吃辣|爱吃辣|辣一点|重口|清淡|养生|健康|低卡|低脂|轻食|控卡|轻负担|健身餐|高蛋白|健身|增肌|性价比|实惠|划算|便宜|省钱/g, "")
       .replace(/想吃|想喝|喝点|来碗|来份|来个|来点|吃点|给我|替我|帮我|决定|早餐|午餐|晚餐|宵夜|今天|明天|一下|一点|随便|都行|什么|啥|口味/g, "")
@@ -213,6 +263,19 @@
   const LIGHT_NAME = /轻食|沙拉|鸡胸|健康餐|糙米|紫米|藜麦|全麦|低脂|魔芋/;
   const isLightDish = (d) => /轻食/.test(d.stall || "") || LIGHT_NAME.test(d.name || "");
 
+  // 正餐完整性（体检报告 P1-2）：白饭、豆浆、锅巴土豆这类单品/配餐不是一顿饭，
+  // 用户没明说“垫垫 / 只想喝点 / 早餐 / 小吃”时默认降权，避免“预算 3 元”给出三碗白饭。
+  const SNACK_NAME = /^(?:米饭|白饭|杂粮饭|饭|馒头|花卷|豆浆|油条|白粥|粥|锅巴土豆|狼牙土豆|芝士球|红糖糍粑|土豆片|凉皮|糍粑)$/;
+  const isNotMeal = (d) => d.category === "甜品饮品" || SNACK_NAME.test(String(d.name || ""));
+
+  // Flash 没有 AI 层：热量就是数据里的品类估算值
+  const dishCal = (d) => Number(d && d.cal) || 0;
+
+  // “想喝汤”只认真正的汤粥：汤圆/汤包/汤面这类带“汤”字但不是汤的要排除，甜品饮品整体排除
+  const NOT_SOUP = /汤圆|汤包|汤面|汤粉|汤饭|汤年糕|汤饺/;
+  const isSoupDish = (d) => d.category === "汤粥"
+    || (d.category !== "甜品饮品" && /汤|粥|羹|煲/.test(String(d.name || "")) && !NOT_SOUP.test(String(d.name || "")));
+
   // —— 3) 硬过滤层：预算 / 热量 / 忌辣 / 文本荤素 / 忌口 ——
   function hardFilter(p, pool) {
     return pool.filter((d) => {
@@ -221,6 +284,13 @@
       // v2.3.1：辣度不能只看 spicy 字段 —— 库里 73 道菜 flavors 标了辣但 spicy=0
       // （椒麻抄手、藤椒渔粉、椒麻藤椒鸡…），只查 spicy 会让“不能吃辣”漏掉它们。
       if (p.noSpicy && (d.spicy > 0 || dishFlavors(d).includes("辣"))) return false;
+      // “两种都看看”的辣度一侧必须是辣菜，否则这一侧就没有对比意义
+      if (p.mustSpicy && !(d.spicy > 0 || dishFlavors(d).includes("辣"))) return false;
+      // 胃口不好：重油重辣与油炸烧烤先排除，池子空了才放宽（放宽会写进 relaxedNote）
+      if (p.lightStomach && (d.spicy > 0 || dishFlavors(d).some((f) => f === "辣" || f === "麻")
+        || d.category === "烧烤" || /油炸|炸|烧烤|麻辣|重口|干锅/.test(d.name || ""))) return false;
+      // 明确点名汤/粥：只给真正的汤粥（汤圆/汤包/甜品饮品都不算），且这一条不参与放宽
+      if (p.soupIntent && !isSoupDish(d)) return false;
       if (p.avoidFlavors && p.avoidFlavors.length
         && dishFlavors(d).some((f) => p.avoidFlavors.includes(f))) return false;
       if (p.wantVeg && !isVeg(d)) return false;
@@ -259,9 +329,14 @@
       ["avoid", []],
       ["avoidCats", []],
       ["lightIntent", false],
+      ["mustSpicy", false],
+      ["lightStomach", false],
+      ["soupIntent", false],
     ];
     for (const [key, fallback] of order) {
       if (pool.length) break;
+      // 明确点名汤/粥同样不放宽：宁可少给一张，也不要给一碗桂花米酒
+      if (key === "soupIntent") continue;
       const val = p[key];
       if (val == null || val === false || (Array.isArray(val) && !val.length)) continue;
       p[key] = fallback;
@@ -400,11 +475,26 @@
     // 糖水/甜品饮品不当正餐推：用户没表达甜品意图时降权
     const wantDessert = p.preferCat.includes("甜品饮品") || p.wantFlavors.includes("甜");
     if (d.category === "甜品饮品" && !wantDessert) sc -= 8;
+    // 单品/配餐不是一顿正餐：没明说“垫垫/早餐/小吃”时降权
+    if (!p.snackIntent && isNotMeal(d)) sc -= 14;
     // 轻食意图：轻食档口/轻食菜强加权；包子粥等低卡早餐不再冒充轻食
     if (p.lightIntent) {
       if (isLightDish(d)) sc += 30;
       else if (d.category === "早餐小吃" || d.category === "汤粥") sc -= 14;
       else if (/包|粥|馒头|花卷|油条|豆浆|煎饼/.test(d.name)) sc -= 8;
+    }
+    // 胃口不好：汤粥/清淡加权，重油重辣与油炸烧烤降权（软约束，不做硬过滤）
+    if (p.lightStomach) {
+      if (d.category === "汤粥" || dishFlavors(d).includes("清淡")) sc += 10;
+      const heavy = d.spicy > 0 || dishFlavors(d).some((f) => f === "辣" || f === "麻")
+        || d.category === "烧烤" || /油炸|炸|烧烤|麻辣|重口|干锅/.test(d.name || "");
+      if (heavy) sc -= 12;
+    }
+    // 空偏好（什么都没说）：别一上来就推 1000 kcal 的套餐，优先 450–850 kcal 的正餐
+    if (ctx.noIntent) {
+      const cal = dishCal(d);
+      if (cal > 900) sc -= 6;
+      else if (cal >= 450 && cal <= 850) sc += 4;
     }
     // “试试新的！”：没点过“就这个”的档口优先，近期出现过的档口降权
     if (ctx.novelty) {
@@ -474,7 +564,7 @@
   }
 
   // —— 5) 命中说明 + 推荐理由 ——
-  const OPENERS = ["纠结的时候，交给手感准没错！", "闭眼选也不会错的人气之选。", "这顿就交给命运抽签吧——"];
+  const OPENERS = ["今天试个新档口。", "这顿换个档口试试。", "按今天的条件，这道最合适。"];
 
   function buildMatched(d, p, dropped, slot) {
     const m = [];
@@ -497,29 +587,75 @@
     const tg = p.preferTag.filter((t) => dishTaste(d).includes(t) || (d.tags || []).includes(t));
     if (tg.length) m.push(`主打“${tg.join("、")}”`);
     if (p.lightIntent && isLightDish(d)) m.push("轻食档口，减脂友好");
+    if (p.lightStomach && (d.category === "汤粥" || dishFlavors(d).includes("清淡"))) m.push("清淡好消化");
     return m;
   }
   // 收尾只写能在界面上核对的事实：预算差多少、档口在最近 10 张卡里出现几次、辣度标记。
-  // 不再用“食堂阿姨已经为你打好饭啦”这类随机煽情句——它既不可验证，也和自提/外卖的事实冲突。
+  // 体检报告 P1-4：冷启动时“最近 10 张卡”对用户不存在，改给档口层面能核对的事实；
+  // “换一个”要说清和上一张差在哪；周菜单的理由要服务“排菜”。
   function buildFact(d, p, ctx) {
     const facts = [];
     if (p.maxPrice != null && d.price < p.maxPrice) {
       const gap = Math.round((p.maxPrice - d.price) * 10) / 10;
       facts.push(`比预算上限低 ${gap} 元`);
     }
-    const seen = (recentWindow(ctx && ctx.recentStalls)[d.stall] || 0);
-    facts.push(seen === 0 ? "最近 10 张卡里没出现过这个档口" : `最近 10 张卡里这个档口出现过 ${seen} 次`);
+    const recent = (ctx && ctx.recentStalls) || [];
+    if (recent.length) {
+      const seen = (recentWindow(recent)[d.stall] || 0);
+      facts.push(seen === 0 ? "最近 10 张卡里没出现过这个档口" : `最近 10 张卡里这个档口出现过 ${seen} 次`);
+    } else {
+      const meta = ctx && ctx.meta && ctx.meta[d.stall];
+      if (meta && meta.dishCount) {
+        facts.push(meta.hotCount
+          ? `这个档口 ${meta.dishCount} 道菜里有 ${meta.hotCount} 道被标为人气`
+          : `这个档口一共 ${meta.dishCount} 道菜`);
+      }
+    }
     if (p.noSpicy) facts.push(`辣度标记为 ${d.spicy || 0}`);
     return facts.length ? facts[0] + "。" : "";
   }
+  // “换一个”：和上一张比差在哪（换档口 / 换口味 / 热量差）
+  function buildDiff(d, prev) {
+    if (!prev || prev.id === d.id) return "";
+    const bits = [];
+    if (prev.stall !== d.stall) bits.push("换了档口");
+    const pf = dishFlavors(prev).join("、");
+    const df = dishFlavors(d).join("、");
+    if (pf !== df) bits.push(`口味从${pf || "未标"}换成${df || "未标"}`);
+    const dc = dishCal(d) - dishCal(prev);
+    if (Math.abs(dc) >= 30) bits.push(dc < 0 ? `热量少 ${Math.abs(dc)} kcal` : `热量多 ${dc} kcal`);
+    return bits.length ? `和上一张比：${bits.join("，")}。` : "";
+  }
+  // 周菜单：理由服务“排菜”，不再重复“最近 10 张卡”
+  function buildMenuFact(d, ctx) {
+    const mc = ctx && ctx.menuCtx;
+    if (!mc) return "";
+    const bits = [];
+    if (mc.prevStall && mc.prevStall !== d.stall) bits.push(`和${mc.prevDay}不是同一个档口`);
+    const pf = mc.prevFlavors || [];
+    const df = dishFlavors(d);
+    if (pf.length && df.length && !df.some((f) => pf.includes(f))) bits.push(`口味和${mc.prevDay}错开`);
+    if (!bits.length) bits.push(`${mc.day}这天换个档口`);
+    return bits.join("，") + "。";
+  }
+  // desc 里的旧热量一律剥离：它是采集期按品类填的默认值（1185/2379 条与成分表计算值差 >20%），
+  // 带进理由就会和卡面同屏打架。带“约”的连“约”一起删；裸“卡”只在前面有“约”时才当单位，
+  // 避免误伤“刷卡”这类词。
+  const DESC_CAL_RE = /[，,]?\s*(?:约\s*\d+\s*(?:kcal|千卡|大卡|卡)|\d+\s*(?:kcal|千卡|大卡))/gi;
+  function stripDescCal(desc) {
+    return String(desc || "")
+      .replace(DESC_CAL_RE, "")
+      .replace(/[，,]{2,}/g, "，")
+      .replace(/^[，,\s]+/, "");
+  }
   function buildReason(d, m, p, ctx) {
     const head = m.length ? m.slice(0, 3).join("，") + "。" : rand(OPENERS);
-    let desc = String(d.desc || "").replace(/[，,。；;、\s]*$/, "");
-    // 命中说明里已经报了热量，描述里的“约 xxx kcal”就不再重复
-    if (/kcal/.test(head)) desc = desc.replace(/[，,]?\s*约\s*\d+\s*kcal/, "");
+    // 单一真源：卡面与理由里的热量都只来自同一个估算值，理由里不再出现第二个数字
+    let desc = stripDescCal(d.desc).replace(/[，,。；;、\s]*$/, "");
     // “XX系列”之选 / 另有：… / 菜单补录 都是后台分组与来源标记，不是菜品描述，不进推荐理由
     const isLabel = !desc || /^[“"][^”"]*[”"]\s*之选/.test(desc) || /另有：/.test(desc) || /^菜单补录/.test(desc);
-    return head + (isLabel ? "" : desc + "。") + buildFact(d, p || {}, ctx);
+    const tail = buildMenuFact(d, ctx) || buildFact(d, p || {}, ctx);
+    return head + (isLabel ? "" : desc + "。") + tail + buildDiff(d, ctx && ctx.prev);
   }
 
   function recentWindow(recentStalls) {
@@ -529,7 +665,7 @@
   }
 
   // —— 6) 对外接口：一次返回 1 张或 3 张卡（3 张强制不同档口，并遵守 10 次滑窗）——
-  async function recommend({ text = "", profile = null, feedback = null, excludeIds = [], recentStalls = [], flavorHistory = [], mode = 1, novelty = false, override = null } = {}) {
+  async function recommend({ text = "", profile = null, feedback = null, excludeIds = [], recentStalls = [], flavorHistory = [], mode = 1, novelty = false, override = null, prev = null, menuCtx = null } = {}) {
     await delay(650); // 模拟网络延迟，保证 loading 态可见
     // TODO: replace with fetch('/api/recommend', { method: "POST", ... })
     const all = ((window.DB_REAL && window.DB_REAL.dishes) || window.DB.dishes);
@@ -543,10 +679,27 @@
     const cardCount = mode === 3 ? 3 : 1;
     const limit = MODE_LIMIT[cardCount] || 1;
     const prefs = buildPreferences(text, profile);
-    // “两种都看看”：按指定荤素倾向各推一张，不受冲突裁决影响
+    // 什么都没说（没文本、档案也空）时，别一上来就推 1000 kcal 的套餐
+    const noIntent = !String(text || "").trim() && !(profile && (
+      (profile.flavors && profile.flavors.length)
+      || (profile.main && profile.main !== "any")
+      || (profile.budget && profile.budget !== "any")
+      || profile.avoid
+    ));
+    // “两种都看看”：按指定荤素/辣度倾向各推一张，不受冲突裁决影响
     if (override) {
       if (override.main === "veg") { prefs.wantVeg = true; prefs.wantMeat = false; }
       if (override.main === "meat") { prefs.wantMeat = true; prefs.wantVeg = false; }
+      if (override.spicy === "no") {
+        prefs.noSpicy = true; prefs.wantSpicy = false; prefs.mustSpicy = false;
+        prefs.wantFlavors = (prefs.wantFlavors || []).filter((f) => f !== "辣" && f !== "麻");
+      }
+      if (override.spicy === "yes") {
+        prefs.wantSpicy = true; prefs.noSpicy = false; prefs.mustSpicy = true;
+        // 文本里的“不吃辣”会把「辣」塞进 avoidFlavors 硬过滤，和 mustSpicy 互相抵消，池子直接空掉
+        prefs.avoidFlavors = (prefs.avoidFlavors || []).filter((f) => f !== "辣" && f !== "麻");
+        prefs.wantFlavors = [...new Set([...(prefs.wantFlavors || []), "辣"])];
+      }
       prefs.conflicts = [];
     }
 
@@ -566,7 +719,7 @@
     for (let i = 0; i < cardCount; i++) {
       const candBase = base.filter((d) => !usedStalls.has(d.stall));
       let pool = filterWithRelax(prefs, candBase, droppedKeys);
-      if (!pool.length) pool = candBase.slice();
+      if (!pool.length && !prefs.soupIntent) pool = candBase.slice();
       // 滑窗约束：单卡最近 10 次同档口 ≤1；3 卡模式 ≤3
       const winPool = pool.filter((d) => (windowCounts[d.stall] || 0) < limit);
       let finalPool = winPool;
@@ -577,7 +730,9 @@
       let slot = null;
       if (flavorOrder.length) {
         slot = { flavor: flavorOrder[i % flavorOrder.length], explore: false, strong: false };
-        if (usedExplore < 1 && wantExplore(flavorStats, pendingSlots)) {
+        // 冷启动首卡不探索（体检报告 P1-5）：用户刚设完档案，最想验证“它记得我”
+        const coldFirst = i === 0 && prefs.wantFlavors.length > 0 && !(flavorHistory || []).length;
+        if (!coldFirst && usedExplore < 1 && wantExplore(flavorStats, pendingSlots)) {
           const ex = pickExploreFlavor(prefs, flavorStats, finalPool);
           // 目标口味在池子里至少要有一道「纯净菜」（不含任何已选口味），
           // 否则宁可这次不探索，也不要推一张“换了口味却还是辣”的假探索卡。
@@ -591,40 +746,44 @@
         }
       }
 
-      const dish = weightedPick(finalPool, prefs, { meta, feedback, novelty, recentStalls, stats, slot });
+      const dish = weightedPick(finalPool, prefs, { meta, feedback, novelty, recentStalls, stats, slot, noIntent });
       if (!dish) break;
       pendingSlots.push(slot ? { f: slot.flavor, e: slot.explore ? 1 : 0, s: slot.strong ? 1 : 0 } : { f: null });
       usedStalls.add(dish.stall);
       windowCounts[dish.stall] = (windowCounts[dish.stall] || 0) + 1;
 
       const matched = buildMatched(dish, prefs, droppedKeys, slot);
-      const relaxed = droppedKeys.size > 0 || windowRelaxed;
-      const labels = { maxCal: "低卡", maxPrice: "预算", wantVeg: "素食", wantMeat: "荤菜", noSpicy: "忌辣", avoid: "忌口", avoidCats: "不吃面食", avoidFlavors: "口味避雷", lightIntent: "轻食" };
+      const notMeal = !prefs.snackIntent && isNotMeal(dish);
+      const relaxed = droppedKeys.size > 0 || windowRelaxed || notMeal;
+      const labels = { maxCal: "低卡", maxPrice: "预算", wantVeg: "素食", wantMeat: "荤菜", noSpicy: "忌辣", avoid: "忌口", avoidCats: "不吃面食", avoidFlavors: "口味避雷", lightIntent: "轻食", mustSpicy: "辣度", lightStomach: "清淡", soupIntent: "汤粥" };
       let relaxedNote = "";
       if (droppedKeys.size) {
         relaxedNote = `完全匹配的菜有点难找，放宽了${[...droppedKeys].map((k) => labels[k] || k).join("、")}要求，这碗最接近～`;
       } else if (windowRelaxed) {
         relaxedNote = "最近这几种档口推荐得有点频繁，这次稍微放宽了档口重复限制～";
+      } else if (notMeal) {
+        relaxedNote = "这个条件下只找到单品/配餐，不够一顿正餐；可以说“随便垫垫”或把预算放宽一点～";
       }
       cards.push({
         dish,
         matched,
-        reason: buildReason(dish, matched, prefs, { recentStalls }),
+        reason: buildReason(dish, matched, prefs, { recentStalls, meta, prev, menuCtx }),
         relaxed,
         relaxedNote,
         slot,
-        ...(override ? { label: override.main === "veg" ? "按“不吃肉”挑的" : "按“想吃肉”挑的" } : {}),
+        ...(override ? { label: override.main === "veg" ? "按“不吃肉”挑的" : override.main === "meat" ? "按“想吃肉”挑的" : override.spicy === "no" ? "按“不吃辣”挑的" : "按“想吃辣”挑的" } : {}),
         ...(slot && slot.explore ? { label: `换个口味·${slot.flavor}` } : {}),
       });
     }
 
     if (!cards.length) {
-      // 极端兜底：全库随机一张，保证页面不空
-      const dish = rand(all);
+      // 极端兜底：全库随机一张，保证页面不空；点名汤粥时优先从汤粥里兜底
+      const soupPool = prefs.soupIntent ? all.filter(isSoupDish) : [];
+      const dish = soupPool.length ? rand(soupPool) : rand(all);
       cards.push({
         dish,
         matched: [],
-        reason: buildReason(dish, [], prefs, { recentStalls }),
+        reason: buildReason(dish, [], prefs, { recentStalls, meta, prev, menuCtx }),
         relaxed: true,
         relaxedNote: "条件有点苛刻，这次先给你一张随机卡～",
       });

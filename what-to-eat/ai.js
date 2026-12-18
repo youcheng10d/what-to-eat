@@ -58,6 +58,50 @@
   }
   function setConfig(patch) {
     save(CFG_KEY, Object.assign(load(CFG_KEY, {}), patch || {}));
+    healthMem = null; // 地址变了，探测结果作废
+  }
+
+  // —— 可达性探测：/health 探一次，5 分钟内复用 ——
+  // 报告实测：大陆网络下 *.workers.dev 常连不上，而页面此前会先空转 2.5s（罗盘）/ 12s（看脸）
+  // 才告诉用户“AI 没连上”。先探一次健康状态，已知离线就直接走本地，不再让用户等。
+  const HEALTH_KEY = "wte.aiHealth";
+  const HEALTH_TTL = 5 * 60 * 1000;
+  let healthMem = null;
+
+  function status() {
+    if (!config().worker) return "unconfigured";
+    const mem = healthMem || load(HEALTH_KEY, null);
+    return mem && mem.state ? mem.state : "unknown";
+  }
+
+  async function health(opts) {
+    const c = config();
+    if (!c.worker) {
+      healthMem = { at: Date.now(), state: "unconfigured", detail: null };
+      return healthMem;
+    }
+    const cached = healthMem || load(HEALTH_KEY, null);
+    if (!(opts && opts.force) && cached && Date.now() - cached.at < HEALTH_TTL) {
+      healthMem = cached;
+      return cached;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3000);
+    let state = "offline";
+    let detail = null;
+    try {
+      const res = await fetch(c.worker + "/health", { signal: ctrl.signal });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        state = data && data.ok ? "online" : "offline";
+        detail = { text: !!(data && data.text), vision: !!(data && data.vision) };
+      }
+    } catch (e) { /* 连不上就是离线 */ } finally {
+      clearTimeout(timer);
+    }
+    healthMem = { at: Date.now(), state, detail };
+    save(HEALTH_KEY, healthMem);
+    return healthMem;
   }
 
   // —— 缓存 ——
@@ -267,9 +311,95 @@
       fat: calc.fat,
       carb: calc.carb,
       missing: calc.missing,
-      menuCal: dish.cal || null,
-      delta: dish.cal ? calc.total - dish.cal : null,
+      menuCal: calRef(dish),
+      delta: calRef(dish) ? calc.total - dish.cal : null,
+      agree: null,
+      of: null,
+      conf: "low",
+      lowWhy: "本地规则估算，没有多轮共识",
     };
+  }
+
+  // —— 拆解可信度（上线门禁）——
+  // 低置信有三种来源：① 多轮拆解不一致（agree < 2）；② 菜名点名的主料没拆出来；
+  // ③ 套餐/拼盘只拆出两三种原料或根本没有蛋白。
+  // 低置信条目照常显示算式，但必须标出来，并且不得参与任何热量过滤（硬上限、低卡排序）——
+  // “猪肝盖饭拆出 475 kcal”这种数字不能被当成事实用。
+  const NAMED_EXTRA = [
+    // 蛋要在泛化的“鸡→鸡肉”之前命中，否则鸡蛋会被误判成缺鸡肉
+    [/蛋/, /蛋/, "蛋"],
+    [/猪肝|鸡肝|鸭肝|肝/, /肝/, "肝"],
+    [/鸡杂|鸡胗|鸭胗|鹅胗|杂/, /胗|杂/, "杂"],
+    [/肥肠|大肠|猪肠/, /肠/, "肠"],
+    [/腰花|猪腰|腰/, /腰/, "腰"],
+    [/毛肚|牛肚|金钱肚|肚/, /肚|百叶/, "肚"],
+    [/肉排|猪排|牛排|鸡排|羊排/, /排|肉/, "肉排"],
+    [/鲜肉|肉包|肉饼|肉夹馍|肉丸|肉松|肉脯|肉末|肉丝|肉片|午餐肉/, /肉|丸/, "肉"],
+    [/培根/, /培根/, "培根"],
+    [/火腿|腊肠|腊肉/, /火腿|腊肠|腊肉/, "火腿腊味"],
+  ];
+  // 泛化的动物级兜底：AI 换个部位（鸡腿→鸡胸、牛肉→牛腩）不算没拆出来
+  const GENERIC_ANIMAL = [
+    [/鸡/, /鸡/, "鸡"],
+    [/鸭/, /鸭/, "鸭"],
+    [/牛/, /牛/, "牛"],
+    [/猪/, /猪/, "猪"],
+    [/羊/, /羊/, "羊"],
+    [/鱼/, /鱼/, "鱼"],
+    [/虾/, /虾/, "虾"],
+  ];
+  const PROTEIN_RE = /肉|鸡|鸭|牛|猪|羊|鱼|虾|蛋|豆腐|豆干|腐竹|豆皮|火腿|培根|腊肠|午餐肉|肉丸|鱼丸|蟹棒|排骨|猪蹄|鸡翅|鸡爪|鸡胸|鸭肉/;
+  const COMBO_RE = /套餐|拼盘|全家桶|组合|双人|单人|三人/;
+
+  // 菜名点名的主料是否一个都没拆出来（成分表里没有的器官类按字样匹配）
+  function mainMissing(dish, itemNames) {
+    const nm = String(dish.name || "");
+    const items = itemNames.map((x) => String(x));
+    const hitAny = (list) => list.some((e) => items.some((x) => e.test(x)));
+    // 先看具体主料（肝/杂/肠/肉排…）：点名的器官没拆出来就是没拆出来，不能被“同一种动物”兜住
+    const specific = [];
+    NAMED_EXTRA.forEach(([nameRe, itemRe, label]) => {
+      if (nameRe.test(nm)) specific.push({ label, test: (x) => itemRe.test(x) });
+    });
+    if (specific.length) return hitAny(specific) ? null : specific[0].label;
+    // 没有具体主料时退回动物级：AI 换个部位不算错
+    const generic = [];
+    GENERIC_ANIMAL.forEach(([nameRe, itemRe, label]) => {
+      if (nameRe.test(nm)) generic.push({ label, test: (x) => itemRe.test(x) });
+    });
+    const mainHit = MAIN_HINTS.find(([re]) => re.test(nm));
+    if (mainHit) generic.push({ label: mainHit[1], test: (x) => x.includes(mainHit[1]) || mainHit[1].includes(x) });
+    if (!generic.length) return null;
+    return hitAny(generic) ? null : generic[0].label;
+  }
+
+  // 套餐/拼盘：原料太少或没有蛋白，说明模型只拆了配菜
+  function comboIssue(dish, itemNames) {
+    if (!COMBO_RE.test(String(dish.name || ""))) return null;
+    const uniq = [...new Set(itemNames.map((x) => String(x)))];
+    if (uniq.length < 3) return `套餐只拆出 ${uniq.length} 种原料`;
+    if (!uniq.some((x) => PROTEIN_RE.test(x))) return "套餐里没有蛋白";
+    return null;
+  }
+
+  // 统一的置信度判定：预计算、实时 AI、本地估算三条来源都走这里
+  function judge(dish, itemNames, agree, of) {
+    const reasons = [];
+    if (typeof agree === "number" && typeof of === "number" && agree < 2) {
+      reasons.push(`${of} 轮拆解只有 ${agree} 次一致`);
+    }
+    const miss = mainMissing(dish, itemNames);
+    if (miss) reasons.push(`菜名里的「${miss}」没拆出来`);
+    const combo = comboIssue(dish, itemNames);
+    if (combo) reasons.push(combo);
+    // 占位热量：data.js 里 cal 是按品类补的 500 kcal，不是菜单实测值（55 条「其他」全是这种）
+    if (dish && dish.calPlaceholder) reasons.push("菜单热量是按品类补的占位值");
+    return { conf: reasons.length ? "low" : "high", lowWhy: reasons.join("；") };
+  }
+
+  // 「品类参考」只认真实菜单值：占位热量不摊开给用户看，免得拿 500 kcal 当参考去比
+  function calRef(dish) {
+    return dish && dish.cal && !dish.calPlaceholder ? dish.cal : null;
   }
 
   // 构建期预计算结果：有就直接用，运行时不再联网（来源仍标 AI，因为克数是模型离线估的）
@@ -285,6 +415,8 @@
     if (calc.total > 1800) return null;
     if (calc.rows.some((r) => /^(食用油|辣椒油|红油|牛油|黄油)$/.test(r.name) && r.g > 40)) return null;
     if (calc.rows.some((r) => r.g > 500)) return null;
+    const itemNames = calc.rows.map((r) => r.name).concat(hit.items.map((x) => String(x.name || "")));
+    const verdict = judge(dish, itemNames, hit.agree, hit.of);
     return {
       source: "ai-pre",
       items: hit.items,
@@ -294,27 +426,40 @@
       fat: calc.fat,
       carb: calc.carb,
       missing: calc.missing,
-      menuCal: dish.cal || null,
-      delta: dish.cal ? calc.total - dish.cal : null,
+      menuCal: calRef(dish),
+      delta: calRef(dish) ? calc.total - dish.cal : null,
       agree: hit.agree,
       of: hit.of,
+      conf: verdict.conf,
+      lowWhy: verdict.lowWhy,
     };
   }
 
   // 卡片、筛选、拆解共用同一个估算值：卡片上写的热量必须和「AI 拆解」算出来的对得上
-  const calCache = new Map();
+  const infoCache = new Map();
+  function calInfo(dish) {
+    if (!dish) return { cal: 0, source: "none", agree: null, of: null, conf: "low", lowWhy: "没有这道菜" };
+    if (infoCache.has(dish.id)) return infoCache.get(dish.id);
+    let out;
+    const pre = preOf(dish);
+    if (pre && pre.total > 0) {
+      out = { cal: pre.total, source: pre.source, agree: pre.agree, of: pre.of, conf: pre.conf, lowWhy: pre.lowWhy };
+    } else {
+      const est = localNutrition(dish);
+      out = {
+        cal: est.total > 0 ? est.total : (Number(dish.cal) || 0),
+        source: "local",
+        agree: null,
+        of: null,
+        conf: "low",
+        lowWhy: "没有通过构建期共识，用本地规则估算",
+      };
+    }
+    infoCache.set(dish.id, out);
+    return out;
+  }
   function calOf(dish) {
-    if (!dish) return 0;
-    if (calCache.has(dish.id)) return calCache.get(dish.id);
-    let v = Number(dish.cal) || 0;
-    try {
-      const pre = preOf(dish);
-      if (pre && pre.total > 0) { calCache.set(dish.id, pre.total); return pre.total; }
-      const est = localNutrition(dish).total;
-      if (est > 0) v = est;
-    } catch (e) { /* 成分表缺项时回落到数据里的品类值 */ }
-    calCache.set(dish.id, v);
-    return v;
+    return calInfo(dish).cal;
   }
 
   // —— 功能一：营养拆解 ——
@@ -355,6 +500,7 @@
           const hit = named.some((n) => aiNames.some((x) => x.includes(n) || n.includes(x)));
           if (!hit) throw new Error("OFF_TOPIC");
         }
+        const verdict = judge(dish, calc.rows.map((r) => r.name).concat(res.items.map((x) => String(x.name || ""))), null, null);
         const out = {
           source: "ai",
           items: res.items,
@@ -364,8 +510,12 @@
           fat: calc.fat,
           carb: calc.carb,
           missing: calc.missing,
-          menuCal: dish.cal || null,
-          delta: dish.cal ? calc.total - dish.cal : null,
+          menuCal: calRef(dish),
+          delta: calRef(dish) ? calc.total - dish.cal : null,
+          agree: null,
+          of: null,
+          conf: verdict.conf,
+          lowWhy: verdict.lowWhy,
         };
         cachePut("nutrition", key, out);
         return out;
@@ -394,6 +544,9 @@
 
   async function portrait(dataUrl) {
     if (!enabled()) return { source: "off", observations: [], tags: [], summary: "" };
+    // 已知离线就别把照片传上去干等 12 秒：直接让界面切手动标签
+    const h = await health();
+    if (h.state !== "online") return { source: "offline", observations: [], tags: [], summary: "" };
     try {
       const res = await call("/portrait", { image: dataUrl }, TIMEOUT_VISION);
       const tags = (res.observations || []).map((o) => o.label).filter(Boolean);
@@ -454,41 +607,45 @@
 
   async function oracle(text) {
     const key = "o:" + hash(text + "|" + today());
+    const h = await health();
     const hit = cacheGet("oracle", key);
-    if (hit) return Object.assign({}, hit, { source: hit.source + "-cache" });
-    // 离线时不撞超时，直接把本地签文端上来（不写缓存，联网后还能拿到 AI 签）
-    if (typeof navigator !== "undefined" && navigator.onLine === false) return localOracle(text);
-    if (enabled()) {
-      try {
-        const res = await call("/oracle", { text }, TIMEOUT_ORACLE);
-        const out = {
-          source: "ai",
-          sign: res.sign || "",
-          topic: res.topic || "",
-          constraints: {
-            category: res.category || "",
-            tags: Array.isArray(res.tags) ? res.tags : [],
-            flavors: Array.isArray(res.flavors) ? res.flavors : [],
-            avoid: Array.isArray(res.avoid) ? res.avoid : [],
-          },
-          why: res.why || "",
-          seed: hash(text + "|" + today()),
-        };
-        cachePut("oracle", key, out);
-        return out;
-      } catch (e) {
-        // 失败（超时/网络/5xx）不写缓存：同一句话下次还要有机会拿到 AI 签
-        return localOracle(text);
-      }
+    const isLocalHit = hit && /^local/.test(String(hit.source));
+    // 已知离线（或没配 Worker）：直接本地签并写当日缓存，同一句话第二次秒出
+    if (h.state !== "online") {
+      if (isLocalHit) return Object.assign({}, hit, { source: hit.source + "-cache" });
+      const local = localOracle(text);
+      cachePut("oracle", key, local);
+      return local;
     }
-    const local = localOracle(text);
-    cachePut("oracle", key, local);
-    return local;
+    // 缓存里是本地签而现在连得上：仍然给 AI 一次机会，不让一次网络抖动锁死一整天
+    if (hit && !isLocalHit) return Object.assign({}, hit, { source: hit.source + "-cache" });
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return localOracle(text);
+    try {
+      const res = await call("/oracle", { text }, TIMEOUT_ORACLE);
+      const out = {
+        source: "ai",
+        sign: res.sign || "",
+        topic: res.topic || "",
+        constraints: {
+          category: res.category || "",
+          tags: Array.isArray(res.tags) ? res.tags : [],
+          flavors: Array.isArray(res.flavors) ? res.flavors : [],
+          avoid: Array.isArray(res.avoid) ? res.avoid : [],
+        },
+        why: res.why || "",
+        seed: hash(text + "|" + today()),
+      };
+      cachePut("oracle", key, out);
+      return out;
+    } catch (e) {
+      // 失败（超时/网络/5xx）不写缓存：同一句话下次还要有机会拿到 AI 签
+      return localOracle(text);
+    }
   }
 
   window.AI = {
-    enabled, config, setConfig,
-    compute, nutrition, localNutrition, localRecipe, calOf, preOf,
+    enabled, config, setConfig, health, status,
+    compute, nutrition, localNutrition, localRecipe, calOf, calInfo, preOf, judge,
     portrait, mappingFor,
     oracle, localOracle, hash, today,
   };
