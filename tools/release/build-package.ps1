@@ -2,8 +2,8 @@
 # 只打包运行与评审需要的文件，排除 data/raw、压缩包、测试产物和未跟踪目录。
 $ErrorActionPreference = 'Stop'
 $ROOT = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$OUT = Join-Path $ROOT '吃嘛-参赛提交包-v2.5.1'
-$VERSION = 'v2.5.1 / build 20261217-c'
+$OUT = Join-Path $ROOT '吃嘛-参赛提交包-v2.6.1'
+$VERSION = 'v2.6.1 / build 20261217-c'
 
 if (Test-Path $OUT) { Remove-Item $OUT -Recurse -Force }
 $dirs = @('01-源码', '02-作品介绍文档', '03-演示视频', '04-离线体验', '05-界面截图', '06-数据采集素材')
@@ -102,7 +102,7 @@ if (Test-Path $photoDir) {
 - 05-界面截图：375/390 首屏、食记、菜单、三卡、帮助
 - 06-数据采集素材：6 张样例 + 完整素材说明
 
-## 本版重点（v2.5.1 / 20261217-c）
+## 本版重点（$VERSION）
 - 顶部导航：推荐页 / 探索页
 - 探索页：食堂罗盘、淘汰赛（3/5/7 + 守擂）、本周食记（热量预算/补记/撤销/分享卡）、一周菜单（按周存档）
 - 推荐：数字热量硬上限（“300 kcal 以内”真正生效）、食记一键出卡
@@ -110,13 +110,15 @@ if (Test-Path $photoDir) {
 - Pro / Flash 双版本、7 个 Node 测试、CI、离线包
 
 ## 验收
-```bash
+``````bash
 node tests/recommend.test.mjs
 node tests/smoke.test.mjs
 node tests/golden.test.mjs
 node tests/flavor-matrix.mjs
 node tests/mutation.mjs
-```
+node tests/edition.test.mjs
+node tests/integration.test.mjs
+``````
 
 ## 仍需替换
 1. 02 的 docx：按 Markdown 重新导出
