@@ -2,8 +2,8 @@
 # 只打包运行与评审需要的文件，排除 data/raw、压缩包、测试产物和未跟踪目录。
 $ErrorActionPreference = 'Stop'
 $ROOT = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$OUT = Join-Path $ROOT '吃嘛-参赛提交包-v2.6.1'
-$VERSION = 'v2.6.1 / build 20261217-c'
+$OUT = Join-Path $ROOT '吃嘛-参赛提交包-v2.6.2'
+$VERSION = 'v2.6.2 / build 20261219-a'
 
 if (Test-Path $OUT) { Remove-Item $OUT -Recurse -Force }
 $dirs = @('01-源码', '02-作品介绍文档', '03-演示视频', '04-离线体验', '05-界面截图', '06-数据采集素材')
