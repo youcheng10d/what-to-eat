@@ -33,3 +33,13 @@ jobs:
         run: node tests/golden.test.mjs
       - name: 变异测试
         run: node tests/mutation.mjs
+      - name: 理由热量一致性
+        run: node tests/reason-consistency.mjs
+      - name: 置信度门禁
+        run: node tests/nutrition-gate.mjs
+      - name: AI 可达性
+        run: node tests/ai-health.mjs
+      - name: 数据整洁 lint
+        run: node tests/data-lint.mjs
+      - name: 自然语言意图
+        run: node tests/parse-intent.mjs

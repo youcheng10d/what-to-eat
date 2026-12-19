@@ -7,8 +7,10 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../what-to-eat");
-const dataSrc = fs.readFileSync(path.join(ROOT, "data/data.js"), "utf8");
-const apiSrc = fs.readFileSync(path.join(ROOT, "api.js"), "utf8");
+const dataSrc = fs.readFileSync(path.join(ROOT, "data/data.js"), "utf8").replace(/\r\n/g, "\n");
+// 源码统一成 LF 再匹配：Windows 上 checkout 成 CRLF 时，带 \n 的 from 定位串会失效，
+// 导致变异体被静默跳过（同一份代码在 LF/CRLF 下注入数不同）。规范化后两端一致。
+const apiSrc = fs.readFileSync(path.join(ROOT, "api.js"), "utf8").replace(/\r\n/g, "\n");
 
 const MUTANTS = [
   { name: "M1 删除面类制品硬过滤", from: "      if (p.avoidCats && p.avoidCats.includes(\"面食\") && isNoodleLike(d)) return false;\n", to: "" },
@@ -16,7 +18,7 @@ const MUTANTS = [
   { name: "M3 避雷匹配范围去掉档口名", from: '${d.stall || ""} ', to: "" },
   { name: "M4 预算上限整体放宽 5 元", from: "if (p.maxPrice != null && d.price > p.maxPrice) return false;", to: "if (p.maxPrice != null && d.price > p.maxPrice + 5) return false;" },
   { name: "M5 忌辣硬过滤整体失效（spicy / 口味标签 / 口味避雷三条通道全断）", from: ["if (p.noSpicy && (d.spicy > 0 || dishFlavors(d).includes(\"辣\"))) return false;", "if (p.avoidFlavors && p.avoidFlavors.length\n        && dishFlavors(d).some((f) => p.avoidFlavors.includes(f))) return false;"], to: ["if (false) return false;", "if (false) return false;"] },
-  { name: "M6 换口味配额失效（永远只推喜欢的口味）", from: "if (usedExplore < 1 && wantExplore(flavorStats, pendingSlots)) {", to: "if (false) {" },
+  { name: "M6 换口味配额失效（永远只推喜欢的口味）", from: "if (!coldFirst && usedExplore < 1 && wantExplore(flavorStats, pendingSlots)) {", to: "if (false) {" },
   { name: "M7 档口分层退化为按菜品等权", from: "      if (!byStall.has(key)) byStall.set(key, []);\n      byStall.get(key).push(x);", to: "      byStall.set(key + Math.random(), [x]);" },
   { name: "M8 去掉品类规模归一", from: "w: Math.exp((gTop - top) / T) * catW", to: "w: Math.exp((gTop - top) / T)" },
   { name: "M9 面类判定退化：丢掉跨品类名字兜底", from: "const isNoodleLike = (d) => d.category === \"面食\" || NOODLE_NAME.test(d.name || \"\");", to: "const isNoodleLike = (d) => d.category === \"面食\";" },
