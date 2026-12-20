@@ -11,20 +11,24 @@ on:
 permissions:
   pages: write
   id-token: write
+  # 仅用于部署前清理本次运行遗留的 github-pages 产物（手动重跑时避免出现同名重复产物）
+  actions: write
 
 concurrency:
+  # 与 GitHub 官方 Pages 模板一致：排队而不是打断进行中的部署。
+  # cancel-in-progress: true 会取消正在进行的 Pages 部署，容易把部署留在异常状态。
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry1.outputs.page_url || steps.deployment_retry2.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
       # data/raw 是采集原始包（约 80 MB），只用于离线重建数据，站点运行时不需要。
       # 不剔除的话每次 Pages 上传都要多传几十兆，逼近站点 1 GB 上限。
       - name: 剔除运行时用不到的大文件
@@ -32,8 +36,41 @@ jobs:
           rm -rf what-to-eat/data/raw
           rm -rf what-to-eat/original/data/raw
           find what-to-eat -name "*.mp4" -delete
-      - uses: actions/upload-pages-artifact@v3
+      # 重跑失败的 job 时，旧产物还在同一次 run 里；先删掉，避免 deploy-pages 报
+      # "Multiple artifacts named github-pages ... Artifact count is 2"。
+      # 清理失败不阻断部署（continue-on-error），后续上传/部署照常进行。
+      - name: 清理本次运行遗留的 github-pages 产物
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ids=$(gh api --paginate "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name == "github-pages") | .id' || true)
+          for id in $ids; do
+            [ -n "$id" ] && gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" >/dev/null || true
+          done
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: what-to-eat
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      # 根因兜底：deploy-pages 偶尔会因 GitHub 产物接口瞬时失败而报
+      # "Fetching artifact metadata failed ... Please re-run the deployment at a later time."
+      # 以前只能手动 rerun；现在同一 job 内自动重试 2 次（不重新上传产物，间隔 15s / 30s）。
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: 等待 Pages 后端恢复（第 1 次重试前）
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+      - name: Deploy to GitHub Pages（重试 1）
+        id: deployment_retry1
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: 等待 Pages 后端恢复（第 2 次重试前）
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry1.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy to GitHub Pages（重试 2）
+        id: deployment_retry2
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
