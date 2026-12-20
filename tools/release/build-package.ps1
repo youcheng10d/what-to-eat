@@ -88,7 +88,7 @@ if (Test-Path $photoDir) {
 # 吃嘛 · 参赛提交包（$VERSION）
 
 ## 这是什么
-校园选餐 Web 应用：一句自然语言偏好，从 2382 道真实食堂菜品里替你做决定。
+校园选餐 Web 应用：一句自然语言偏好，从 2373 道真实食堂菜品里替你做决定。
 纯静态前端，无框架、无后端；AI 只做“理解”，不做挑选与热量计算。
 
 - 在线：https://youcheng10d.github.io/what-to-eat/
@@ -107,7 +107,7 @@ if (Test-Path $photoDir) {
 - 探索页：食堂罗盘、淘汰赛（3/5/7 + 守擂）、本周食记（热量预算/补记/撤销/分享卡）、一周菜单（按周存档）
 - 推荐：数字热量硬上限（“300 kcal 以内”真正生效）、食记一键出卡
 - 小屏：375×667 档案弹层与主按钮进首屏；食记键盘焦点恢复
-- Pro / Flash 双版本、7 个 Node 测试、CI、离线包
+- Pro / Flash 双版本、12 个 Node 测试、CI、离线包
 
 ## 验收
 ``````bash
@@ -118,6 +118,11 @@ node tests/flavor-matrix.mjs
 node tests/mutation.mjs
 node tests/edition.test.mjs
 node tests/integration.test.mjs
+node tests/reason-consistency.mjs
+node tests/nutrition-gate.mjs
+node tests/ai-health.mjs
+node tests/data-lint.mjs
+node tests/parse-intent.mjs
 ``````
 
 ## 仍需替换

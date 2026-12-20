@@ -1,4 +1,4 @@
-// 变异测试：向推荐引擎注入 8 个典型缺陷，看测试断言能否全部"杀死"这些变异体
+// 变异测试：向推荐引擎注入 10 个典型缺陷，看测试断言能否全部"杀死"这些变异体
 // 用法：node tests/mutation.mjs
 import fs from "node:fs";
 import path from "node:path";
