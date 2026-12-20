@@ -89,15 +89,61 @@
     return out;
   }
 
+  // —— 档口名匹配 ——
+  // 档口名/输入归一：小写，只保留数字、字母、汉字（顺带去掉 · • 与空白）
+  const normStall = (s) => String(s || "").toLowerCase().replace(/[^0-9a-z\u4e00-\u9fff]/g, "");
+
+  // 返回 { name, rest } | { ambiguous: [names] } | null
+  function matchStall(text) {
+    const raw = String(text || "");
+    if (!raw.trim()) return null;
+    const norm = normStall(raw);
+    if (!norm) return null;
+    const frags = [];
+    const re = /[^，,。、；;！!？?：:\s·•]+/g;
+    let m;
+    while ((m = re.exec(raw))) frags.push({ t: normStall(m[0]), s: m.index, e: m.index + m[0].length });
+    frags.push({ t: norm, s: 0, e: raw.length }); // 整体去掉标点/空白后的串
+
+    const all = (window.DB_REAL && window.DB_REAL.dishes) || (window.DB && window.DB.dishes) || [];
+    const names = [...new Set(all.map((d) => d && d.stall).filter(Boolean))];
+    const full = [];
+    const pre = [];
+    for (const sn of names) {
+      const nn = normStall(sn);
+      if (!nn) continue;
+      // 用归一后的字符建正则：西域烤肉饭 / 西域烤肉饭·自选烤盘饭 / 西域烤肉饭 自选烤盘饭 都能命中
+      const mm = new RegExp([...nn].join("[·•\\s]*"), "i").exec(raw);
+      if (mm) full.push({ name: sn, score: nn.length, s: mm.index, e: mm.index + mm[0].length });
+      for (const f of frags) {
+        if (f.t.length >= 2 && nn.startsWith(f.t)) pre.push({ name: sn, score: f.t.length, s: f.s, e: f.e });
+      }
+    }
+    const hits = full.concat(pre);
+    if (!hits.length) return null;
+    const max = Math.max(...hits.map((x) => x.score));
+    const topFull = full.filter((x) => x.score === max);
+    // 同分时完整名优先于前缀（全局规则：沈大爷/朱家小馆/麻辣烫 都靠这一条消歧）
+    const top = topFull.length ? topFull : pre.filter((x) => x.score === max);
+    const topNames = [...new Set(top.map((x) => x.name))];
+    if (topNames.length > 1) return { ambiguous: topNames };
+    const c = top[0];
+    return { name: c.name, rest: raw.slice(0, c.s) + raw.slice(c.e) };
+  }
+
   // —— 1) 偏好解析：把自然语言拆成结构化条件 ——
   function parsePreferences(text) {
+    const sm = matchStall(text);
+    const rest = sm && sm.name ? sm.rest : text; // 歧义/未命中：保留原文，不过滤
     // 叠词先归一：肉肉 → 肉，方便意图词表命中
-    const s = (text || "").replace(/(肉|菜|辣|甜|面|汤|粥)\1/g, "$1").toLowerCase();
+    const s = (rest || "").replace(/(肉|菜|辣|甜|面|汤|粥)\1/g, "$1").toLowerCase();
     const p = {
       maxPrice: null, maxCal: null,
       noSpicy: false, wantSpicy: false, wantVeg: false, wantMeat: false, lightIntent: false, lightStomach: false, snackIntent: false, mustSpicy: false, soupIntent: false,
       preferCat: [], preferTaste: [], preferTag: [], avoid: [], avoidCats: [], avoidFlavors: [],
       keyword: "",
+      stall: sm && sm.name ? sm.name : null,
+      stallAmbiguous: sm && sm.ambiguous ? sm.ambiguous : null,
       conflicts: [],
     };
     // 预算分两档：说了“便宜/省钱”按 10 元档；写了“10-15 元”取上限，避免只取到 10 变成过严
@@ -283,6 +329,7 @@
   // —— 3) 硬过滤层：预算 / 热量 / 忌辣 / 文本荤素 / 忌口 ——
   function hardFilter(p, pool) {
     return pool.filter((d) => {
+      if (p.stall && d.stall !== p.stall) return false;
       if (p.maxPrice != null && d.price > p.maxPrice) return false;
       if (p.maxCal != null && d.cal > p.maxCal) return false;
       // v2.3.1：辣度不能只看 spicy 字段 —— 库里 73 道菜 flavors 标了辣但 spicy=0
@@ -653,13 +700,14 @@
       .replace(/^[，,\s]+/, "");
   }
   function buildReason(d, m, p, ctx) {
-    const head = m.length ? m.slice(0, 3).join("，") + "。" : rand(OPENERS);
+    const stallNote = p && p.stall ? `按你选的「${p.stall}」档口推荐。` : "";
+    const head = m.length ? m.slice(0, 3).join("，") + "。" : stallNote ? "" : rand(OPENERS);
     // 单一真源：卡面与理由里的热量都只来自同一个估算值，理由里不再出现第二个数字
     let desc = stripDescCal(d.desc).replace(/[，,。；;、\s]*$/, "");
     // “XX系列”之选 / 另有：… / 菜单补录 都是后台分组与来源标记，不是菜品描述，不进推荐理由
     const isLabel = !desc || /^[“"][^”"]*[”"]\s*之选/.test(desc) || /另有：/.test(desc) || /^菜单补录/.test(desc);
     const tail = buildMenuFact(d, ctx) || buildFact(d, p || {}, ctx);
-    return head + (isLabel ? "" : desc + "。") + tail + buildDiff(d, ctx && ctx.prev);
+    return stallNote + head + (isLabel ? "" : desc + "。") + tail + buildDiff(d, ctx && ctx.prev);
   }
 
   function recentWindow(recentStalls) {
@@ -716,16 +764,20 @@
 
     const droppedKeys = new Set();
     const usedStalls = new Set();
+    const pickedIds = new Set();
     const windowCounts = recentWindow(recentStalls);
     const cards = [];
     let windowRelaxed = false;
 
     for (let i = 0; i < cardCount; i++) {
-      const candBase = base.filter((d) => !usedStalls.has(d.stall));
+      // 显式选档口：只在本档口里选，并排除已出菜品（允许同档口多张卡）；否则维持「不同档口」
+      const candBase = prefs.stall
+        ? base.filter((d) => d.stall === prefs.stall && !pickedIds.has(d.id))
+        : base.filter((d) => !usedStalls.has(d.stall));
       let pool = filterWithRelax(prefs, candBase, droppedKeys);
       if (!pool.length && !prefs.soupIntent) pool = candBase.slice();
-      // 滑窗约束：单卡最近 10 次同档口 ≤1；3 卡模式 ≤3
-      const winPool = pool.filter((d) => (windowCounts[d.stall] || 0) < limit);
+      // 滑窗约束：单卡最近 10 次同档口 ≤1；3 卡模式 ≤3（显式选档口时跳过限频）
+      const winPool = prefs.stall ? pool : pool.filter((d) => (windowCounts[d.stall] || 0) < limit);
       let finalPool = winPool;
       if (!finalPool.length) { finalPool = pool; windowRelaxed = true; }
       if (!finalPool.length) break;
@@ -753,8 +805,11 @@
       const dish = weightedPick(finalPool, prefs, { meta, feedback, novelty, recentStalls, stats, slot, noIntent });
       if (!dish) break;
       pendingSlots.push(slot ? { f: slot.flavor, e: slot.explore ? 1 : 0, s: slot.strong ? 1 : 0 } : { f: null });
-      usedStalls.add(dish.stall);
-      windowCounts[dish.stall] = (windowCounts[dish.stall] || 0) + 1;
+      pickedIds.add(dish.id);
+      if (!prefs.stall) {
+        usedStalls.add(dish.stall);
+        windowCounts[dish.stall] = (windowCounts[dish.stall] || 0) + 1;
+      }
 
       const matched = buildMatched(dish, prefs, droppedKeys, slot);
       const notMeal = !prefs.snackIntent && isNotMeal(dish);
@@ -781,9 +836,10 @@
     }
 
     if (!cards.length) {
-      // 极端兜底：全库随机一张，保证页面不空；点名汤粥时优先从汤粥里兜底
+      // 极端兜底：全库随机一张，保证页面不空；显式选档口时优先本档口，点名汤粥时优先从汤粥里兜底
+      const stallPool = prefs.stall ? all.filter((d) => d.stall === prefs.stall) : [];
       const soupPool = prefs.soupIntent ? all.filter(isSoupDish) : [];
-      const dish = soupPool.length ? rand(soupPool) : rand(all);
+      const dish = stallPool.length ? rand(stallPool) : soupPool.length ? rand(soupPool) : rand(all);
       cards.push({
         dish,
         matched: [],
@@ -806,7 +862,8 @@
   // 输入框实时预检：只做解析，不抽卡，供 UI 提前提示条件冲突
   function inspect(text, profile) {
     const p = buildPreferences(text, profile);
-    return { conflicts: p.conflicts || [] };
+    const stall = p.stall ? { name: p.stall } : p.stallAmbiguous ? { ambiguous: p.stallAmbiguous } : null;
+    return { conflicts: p.conflicts || [], stall };
   }
 
   window.API = { recommend, recommendDish, inspect };

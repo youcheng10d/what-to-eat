@@ -35,6 +35,7 @@
   const els = {
     pref: $("#pref"),
     conflictHint: $("#conflictHint"),
+    stallHint: $("#stallHint"),
     decide: $("#decide"),
     decideText: $("#decideText"),
     novelty: $("#novelty"),
@@ -496,6 +497,7 @@
   function initDraft() {
     els.pref.value = localStorage.getItem("wte.pref") || "";
     updateConflictHint();
+    updateStallHint();
   }
   // 输入框实时预检：条件自相矛盾时立刻提示，并且说清楚按哪句执行
   function updateConflictHint() {
@@ -509,9 +511,26 @@
       els.conflictHint.hidden = true;
     }
   }
+  // 输入框实时预检：命中档口/歧义时给提示；清空即隐藏
+  function updateStallHint() {
+    if (!els.stallHint || !window.API || !window.API.inspect) return;
+    try {
+      const { stall } = window.API.inspect(els.pref.value, state.profile);
+      let text = "";
+      if (stall && stall.name) text = `已选档口「${stall.name}」，将为你推荐该档口下的菜品。`;
+      else if (stall && stall.ambiguous && stall.ambiguous.length) {
+        text = `找到 ${stall.ambiguous.length} 个档口：${stall.ambiguous.join(" / ")}，请补全档口名。`;
+      }
+      els.stallHint.textContent = text;
+      els.stallHint.hidden = !text;
+    } catch (e) {
+      els.stallHint.hidden = true;
+    }
+  }
   els.pref.addEventListener("input", () => {
     localStorage.setItem("wte.pref", els.pref.value);
     updateConflictHint();
+    updateStallHint();
   });
 
   // —— 快捷偏好 chips：点击追加进输入框 ——

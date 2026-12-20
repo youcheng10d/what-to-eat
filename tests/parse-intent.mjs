@@ -114,6 +114,117 @@ for (const [text, first, last, keepPos] of [
   check("冷启动首卡不出现“换个口味”探索位", explore === 0, `探索 ${explore} 次`);
 }
 
+// —— 档口提示（v2.6.2）：完整名/唯一前缀/归一/最长匹配/歧义/误伤剥离/放宽/三卡同档口/滑窗/理由 ——
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+{
+  const stallOf = (t) => API.inspect(t, null).stall;
+  // 1) 唯一前缀
+  check("档口：「兰州」→ 兰州拉面", sameJson(stallOf("兰州"), { name: "兰州拉面" }), JSON.stringify(stallOf("兰州")));
+  check("档口：「西域烤肉饭」→ 西域烤肉饭·自选烤盘饭", sameJson(stallOf("西域烤肉饭"), { name: "西域烤肉饭·自选烤盘饭" }), JSON.stringify(stallOf("西域烤肉饭")));
+  // 2) 归一：· / 空格 / 无分隔
+  for (const text of ["西域烤肉饭·自选烤盘饭", "西域烤肉饭 自选烤盘饭", "西域烤肉饭自选烤盘饭"]) {
+    check(`档口归一：「${text}」→ 西域烤肉饭·自选烤盘饭`, sameJson(stallOf(text), { name: "西域烤肉饭·自选烤盘饭" }), JSON.stringify(stallOf(text)));
+  }
+  check("档口归一：「沈·大爷」→ 沈大爷", sameJson(stallOf("沈·大爷"), { name: "沈大爷" }), JSON.stringify(stallOf("沈·大爷")));
+  check("档口归一：「兰 州」→ 兰州拉面", sameJson(stallOf("兰 州"), { name: "兰州拉面" }), JSON.stringify(stallOf("兰 州")));
+  // 3) 同分完整名优先于前缀
+  for (const name of ["沈大爷", "朱家小馆", "麻辣烫"]) {
+    check(`档口完整名优先：「${name}」→ ${name}`, sameJson(stallOf(name), { name }), JSON.stringify(stallOf(name)));
+  }
+  // 4) 最长匹配
+  check("档口最长匹配：「沈大爷拌饭」→ 沈大爷拌饭拌面拌粉", sameJson(stallOf("沈大爷拌饭"), { name: "沈大爷拌饭拌面拌粉" }), JSON.stringify(stallOf("沈大爷拌饭")));
+  // 5) 歧义（顺序按实现返回，不排序）
+  for (const [text, names] of [
+    ["朱家", ["朱家小馆", "朱家小馆辣肉面"]],
+    ["沈大", ["沈大爷", "沈大爷拌饭拌面拌粉"]],
+    ["惠芯意鲜", ["惠芯意鲜抄手饺子", "惠芯意鲜饺坊"]],
+  ]) {
+    check(`档口歧义：「${text}」→ ${names.join(" / ")}`, sameJson(stallOf(text), { ambiguous: names }), JSON.stringify(stallOf(text)));
+  }
+  // 6) 不命中（误伤词）；「烤肉饭」「小火锅」按真实数据口径 A 会命中
+  for (const text of ["水饺", "拌饭", "米线", "轻食", "汤"]) {
+    check(`档口不命中：「${text}」`, stallOf(text) === null, JSON.stringify(stallOf(text)));
+  }
+  check("档口命中真实完整名：「烤肉饭」→ 烤肉饭", sameJson(stallOf("烤肉饭"), { name: "烤肉饭" }), JSON.stringify(stallOf("烤肉饭")));
+  check("档口唯一前缀：「小火锅」→ 小火锅抄手水饺", sameJson(stallOf("小火锅"), { name: "小火锅抄手水饺" }), JSON.stringify(stallOf("小火锅")));
+  // 7) 误伤剥离：档口名里的「汤」「粥」不触发汤粥意图
+  {
+    const r = await API.recommend({ text: "南邻汤包", mode: 3 });
+    const cards = r.data.cards;
+    check("档口剥离：「南邻汤包」三卡全在档口", cards.length === 3 && cards.every((c) => c.dish.stall === "南邻汤包"), cards.map((c) => c.dish.stall).join(" / "));
+  }
+  {
+    const r = await API.recommend({ text: "有家粥铺", mode: 3 });
+    const cards = r.data.cards;
+    check("档口剥离：「有家粥铺」三卡全在档口", cards.length === 3 && cards.every((c) => c.dish.stall === "有家粥铺"), cards.map((c) => c.dish.stall).join(" / "));
+    check("档口剥离：「有家粥铺」未触发汤粥意图", cards.some((c) => c.dish.category !== "汤粥"), cards.map((c) => c.dish.category).join(" / "));
+  }
+  // 8) 档口 + 条件放宽：放宽其他条件，档口不被放宽
+  {
+    const r = await API.recommend({ text: "兰州拉面 不能吃辣 预算3元", mode: 3 });
+    const cards = r.data.cards;
+    check("档口+放宽：「兰州拉面 不能吃辣 预算3元」全部仍在档口", cards.length === 3 && cards.every((c) => c.dish.stall === "兰州拉面"), cards.map((c) => c.dish.stall).join(" / "));
+    check("档口+放宽：放宽了其他条件而非档口", cards.every((c) => c.relaxed === true) && r.data.windowRelaxed === false, cards.map((c) => `${c.relaxed}/${c.relaxedNote}`).join(" / "));
+  }
+  {
+    const r = await API.recommend({ text: "章尚村麻辣烫 不吃辣", mode: 1 });
+    const c = r.data.cards[0];
+    check("档口+放宽：「章尚村麻辣烫 不吃辣」命中本档口并放宽忌辣", !!c && c.dish.stall === "章尚村麻辣烫" && c.relaxed === true && /放宽了/.test(c.relaxedNote || "") && /忌辣/.test(c.relaxedNote || ""), JSON.stringify(c && { stall: c.dish.stall, relaxed: c.relaxed, note: c.relaxedNote }));
+  }
+  // 9) 三卡同档口且菜品不重复
+  {
+    const r = await API.recommend({ text: "兰州拉面", mode: 3 });
+    const cards = r.data.cards;
+    check("档口三卡：全在兰州拉面", cards.length === 3 && cards.every((c) => c.dish.stall === "兰州拉面"), cards.map((c) => c.dish.stall).join(" / "));
+    check("档口三卡：dish.id 互不重复", new Set(cards.map((c) => c.dish.id)).size === 3, cards.map((c) => c.dish.id).join(" / "));
+  }
+  // 10) 滑窗跳过：最近 10 张全是同档口也不触发档口放宽
+  {
+    const r = await API.recommend({ text: "兰州拉面", mode: 3, recentStalls: Array(10).fill("兰州拉面") });
+    const cards = r.data.cards;
+    check("档口滑窗跳过：windowRelaxed 为 false 且三卡同档口", r.data.windowRelaxed === false && cards.length === 3 && cards.every((c) => c.dish.stall === "兰州拉面"), `windowRelaxed=${r.data.windowRelaxed} / ${cards.map((c) => c.dish.stall).join(" / ")}`);
+  }
+  // 11) 歧义不过滤：朱家三卡档口互不相同且不全以「朱家」开头
+  {
+    const r = await API.recommend({ text: "朱家", mode: 3 });
+    const cards = r.data.cards;
+    const stalls = cards.map((c) => c.dish.stall);
+    check("档口歧义不过滤：三卡档口互不相同", cards.length === 3 && new Set(stalls).size === 3, stalls.join(" / "));
+    check("档口歧义不过滤：至少一张不属于朱家系档口", stalls.some((s) => !String(s).startsWith("朱家")), stalls.join(" / "));
+  }
+  // 12) inspect 结构兼容：conflicts 仍是数组、stall 三态且不泄漏 rest
+  {
+    const r = API.inspect("兰州", null);
+    check("inspect 兼容：conflicts 仍是数组", Array.isArray(r.conflicts), JSON.stringify(r));
+    check("inspect 兼容：stall 只有 name 字段", !!r.stall && sameJson(Object.keys(r.stall), ["name"]) && r.stall.name === "兰州拉面", JSON.stringify(r.stall));
+    check("inspect 兼容：空串 stall 为 null", API.inspect("", null).stall === null, JSON.stringify(API.inspect("", null)));
+    check("inspect 兼容：「不能吃辣」stall 为 null", API.inspect("不能吃辣", null).stall === null, JSON.stringify(API.inspect("不能吃辣", null)));
+  }
+  // 13) 理由句
+  {
+    const r = await API.recommend({ text: "兰州拉面", mode: 1 });
+    const reason = (r.data.cards[0] || {}).reason || "";
+    check("档口理由句含「按你选的「兰州拉面」档口推荐。」", reason.includes("按你选的「兰州拉面」档口推荐。"), reason);
+  }
+}
+// —— 档口提示：Flash 引擎冒烟同步 ——
+{
+  const flashWindow = { __WTE_FAST__: true };
+  const flashSandbox = { window: flashWindow, console, setTimeout, clearTimeout };
+  vm.createContext(flashSandbox);
+  ["what-to-eat/flash/data/data.js", "what-to-eat/flash/api.js"].forEach((f) => vm.runInContext(read(f), flashSandbox, { filename: f }));
+  const FlashAPI = flashWindow.API;
+  const st = FlashAPI.inspect("兰州", null).stall;
+  check("Flash 档口：inspect(「兰州」) → 兰州拉面", !!st && st.name === "兰州拉面", JSON.stringify(FlashAPI.inspect("兰州", null)));
+  const r = await FlashAPI.recommend({ text: "兰州拉面", mode: 3 });
+  const cards = r.data.cards;
+  check(
+    "Flash 档口：三卡同档口且 id 不重复",
+    cards.length === 3 && cards.every((c) => c.dish.stall === "兰州拉面") && new Set(cards.map((c) => c.dish.id)).size === 3,
+    `${cards.map((c) => c.dish.stall).join(" / ")}｜${cards.map((c) => c.dish.id).join(" / ")}`
+  );
+}
+
 if (failed) {
   console.error(`\n${failed} 项回归失败`);
   process.exit(1);

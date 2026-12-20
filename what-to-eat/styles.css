@@ -521,6 +521,17 @@ body.modal-open { overflow: hidden; }
 .modal-foot .ghost-btn { flex: 1; }
 .modal-foot .decide.compact { flex: 1.4; font-size: 16px; letter-spacing: 1px; padding: 12px; }
 
+/* —— 已选档口提示 —— */
+.stall-hint {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border: 1px solid #cfe6d2;
+  border-radius: 10px;
+  background: #f3fbf4;
+  color: #2f6b3a;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
 /* —— 条件冲突提示 —— */
 .conflict-hint {
   margin-top: 10px;
