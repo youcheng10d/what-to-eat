@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = fs.readFileSync(path.join(ROOT, "what-to-eat/ai.js"), "utf8");
@@ -144,7 +144,7 @@ const check = (name, cond, detail) => {
 }
 
 // 5) 等待策略：AI 在线就等 AI 解签，不再 2.5s 先甩本地签；离线/失败才降级；
-//    探索页与罗盘返回走同一套 140ms 淡出淡入；视觉/罗盘超时留足余量；Worker 对 429 退避重试一次
+//    探索页与罗盘返回走同一套 140ms 淡出淡入；视觉/罗盘超时留足余量；Worker 多 Key 与 429 并发对冲
 {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   const appSrc = read("what-to-eat/app.js");
@@ -174,6 +174,172 @@ const check = (name, cond, detail) => {
   const workerToml = read("ai-worker/wrangler.toml");
   check("罗盘文本模型不是会偷偷思考的 GLM-5.3-Flash",
     /TEXT_MODEL\s*=\s*"deepseek-ai\/DeepSeek-V4\.1-Flash"/.test(workerToml) && !/TEXT_MODEL\s*=\s*"[^"]*GLM-5\.3-Flash/.test(workerToml), "ai-worker/wrangler.toml");
+}
+
+// 6) Worker 行为回归：直接 import ai-worker/index.js，用模拟上游验证 9 组场景
+{
+  const workerHref = pathToFileURL(path.join(ROOT, "ai-worker/index.js")).href;
+  let workerSeq = 0;
+  const freshWorker = async () => (await import(`${workerHref}?case=${++workerSeq}`)).default;
+  const realFetch = globalThis.fetch;
+  const okBody = (obj) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(obj) }, finish_reason: "stop" }] }), { status: 200, headers: { "content-type": "application/json" } });
+  const oracleSign = (sign = "先吃饱") => ({ sign, topic: "考试", category: "面食", flavors: [], tags: [], avoid: [], why: "测试" });
+  const req = (worker, pathname, body, env) => worker.fetch(new Request("https://worker.test" + pathname, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }), env);
+  const baseEnv = { TEXT_MODEL: "deepseek-ai/DeepSeek-V4.1-Flash", AI_BASE: "https://upstream.test" };
+
+  // 6.1 单 Key 正常返回与参数
+  try {
+    const worker = await freshWorker();
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), auth: init.headers.authorization, body: JSON.parse(init.body) });
+      return okBody(oracleSign("单Key签"));
+    };
+    const res = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEY: "key-one" });
+    const data = await res.json();
+    const c = calls[0] || {};
+    check("Worker 单 Key 正常返回与参数", res.status === 200 && data.sign === "单Key签" && calls.length === 1 &&
+      c.url === "https://upstream.test/chat/completions" && c.auth === "Bearer key-one" &&
+      c.body.model === baseEnv.TEXT_MODEL && c.body.max_tokens === 500 && c.body.enable_thinking === false &&
+      c.body.response_format && c.body.response_format.type === "json_object", JSON.stringify({ status: res.status, data, calls: calls.length }));
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.2 双 Key 遇 429 立刻切换，不等 Retry-After
+  try {
+    const worker = await freshWorker();
+    const auths = [];
+    globalThis.fetch = async (url, init) => {
+      auths.push(init.headers.authorization);
+      if (init.headers.authorization === "Bearer key-one") return new Response("429", { status: 429, headers: { "retry-after": "10" } });
+      return okBody(oracleSign("第二把成功"));
+    };
+    const t0 = Date.now();
+    const res = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEYS: "key-one,key-two" });
+    const data = await res.json();
+    const ms = Date.now() - t0;
+    check("Worker 双 Key 遇 429 立刻换下一把（不等 Retry-After）", res.status === 200 && data.sign === "第二把成功" &&
+      JSON.stringify(auths) === JSON.stringify(["Bearer key-one", "Bearer key-two"]) && ms < 500, `${res.status} ${auths.join(",")} ${ms}ms`);
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.3 多 Key 轮转分布
+  try {
+    const worker = await freshWorker();
+    const auths = [];
+    globalThis.fetch = async (url, init) => { auths.push(init.headers.authorization); return okBody(oracleSign("轮转")); };
+    const env = { ...baseEnv, AI_KEYS: "key-one,key-two,key-three" };
+    const results = [];
+    for (let i = 0; i < 3; i++) { const r = await req(worker, "/oracle", { text: "高数要挂了" }, env); results.push(r.status); }
+    check("Worker 多 Key 按请求轮转", results.every((s) => s === 200) &&
+      JSON.stringify(auths) === JSON.stringify(["Bearer key-one", "Bearer key-two", "Bearer key-three"]), auths.join(","));
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.4 400 去掉 json_object 用同一把 Key 重试一次
+  try {
+    const worker = await freshWorker();
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+      calls.push(JSON.parse(init.body));
+      if (calls.length === 1) return new Response("bad response_format", { status: 400 });
+      return okBody(oracleSign("去参成功"));
+    };
+    const res = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEY: "key-one" });
+    const data = await res.json();
+    check("Worker 400 去掉 json_object 用同一把 Key 重试一次", res.status === 200 && data.sign === "去参成功" &&
+      calls.length === 2 && !!calls[0].response_format && !calls[1].response_format, `${res.status} calls=${calls.length}`);
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.5 全部 429 后并发对冲：首个 200 胜出，其余中止
+  try {
+    const worker = await freshWorker();
+    let calls = 0, aborted = 0, hedgeSeen = 0;
+    globalThis.fetch = async (url, init) => {
+      calls++;
+      if (calls <= 2) return new Response("429", { status: 429, headers: { "retry-after": "0.01" } }); // 第一轮两把 Key 各 429
+      hedgeSeen++;
+      if (hedgeSeen === 1) return okBody(oracleSign("对冲胜出"));
+      return new Promise((resolve, reject) => {
+        const signal = init.signal;
+        if (signal) {
+          if (signal.aborted) { aborted++; reject(new DOMException("Aborted", "AbortError")); return; }
+          signal.addEventListener("abort", () => { aborted++; reject(new DOMException("Aborted", "AbortError")); }, { once: true });
+        }
+      });
+    };
+    const res = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEYS: "key-one,key-two" });
+    const data = await res.json();
+    await new Promise((r) => setTimeout(r, 10));
+    check("Worker 429 并发对冲首个 200 胜出并中止其余", res.status === 200 && data.sign === "对冲胜出" &&
+      calls === 5 && hedgeSeen === 3 && aborted >= 1, `status=${res.status} calls=${calls} hedge=${hedgeSeen} aborted=${aborted}`);
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.6 全部 429：最多 2 批对冲后返回 502
+  try {
+    const worker = await freshWorker();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response("429", { status: 429, headers: { "retry-after": "0.01" } }); };
+    const res = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEY: "key-one" });
+    const data = await res.json();
+    check("Worker 全部 429 最多 2 批对冲后返回 502", res.status === 502 && calls === 7 && /429/.test(data.error || ""), `status=${res.status} calls=${calls} ${data.error}`);
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.7 401 / 500：多 Key 各试一次，不触发对冲；全部失败才 502
+  try {
+    const worker = await freshWorker();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response("upstream 500", { status: 500 }); };
+    const res = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEYS: "key-one,key-two" });
+    const data = await res.json();
+    check("Worker 500 多 Key 各试一次不触发对冲，全部失败返回 502", res.status === 502 && calls === 2 && /500/.test(data.error || ""), `status=${res.status} calls=${calls} ${data.error}`);
+  } finally { globalThis.fetch = realFetch; }
+  try {
+    const worker = await freshWorker();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response("unauthorized", { status: 401 }); };
+    const res = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEY: "key-one" });
+    const data = await res.json();
+    check("Worker 单 Key 401 不重试直接返回 502", res.status === 502 && calls === 1 && /401/.test(data.error || ""), `status=${res.status} calls=${calls} ${data.error}`);
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.8 /health 与 /models
+  try {
+    const worker = await freshWorker();
+    const env = { ...baseEnv, AI_KEYS: "key-one,key-two", VISION_KEY: "vision-key", VISION_MODEL: "vis-model" };
+    const hRes = await req(worker, "/health", undefined, env);
+    const h = await hRes.json();
+    let modelCall = null;
+    globalThis.fetch = async (url, init) => {
+      modelCall = { url: String(url), auth: init.headers.authorization };
+      return new Response(JSON.stringify({ data: [{ id: "m1" }, { id: "m2" }] }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const mRes = await req(worker, "/models", undefined, env);
+    const m = await mRes.json();
+    check("Worker /health 返回 keys 与视觉可用性", hRes.status === 200 && h.ok === true && h.text === true && h.vision === true && h.keys === 2, JSON.stringify(h));
+    check("Worker /models 用 Worker 侧 Key 代查且不回传完整 Key", mRes.status === 200 && m.status === 200 && m.count === 2 &&
+      m.keyLen === "key-one".length && m.keyTail === "-one" && !JSON.stringify(m).includes("key-one") &&
+      modelCall && modelCall.url === "https://upstream.test/models" && modelCall.auth === "Bearer key-one", JSON.stringify(m));
+  } finally { globalThis.fetch = realFetch; }
+
+  // 6.9 网络异常：单 Key 一次、多 Key 各一次，最终 502
+  try {
+    const worker = await freshWorker();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; throw new TypeError("fetch failed"); };
+    const r1 = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEY: "key-one" });
+    const d1 = await r1.json();
+    check("Worker 单 Key 网络异常不重试，返回 502", r1.status === 502 && calls === 1 && /网络/.test(d1.error || ""), `status=${r1.status} calls=${calls} ${d1.error}`);
+  } finally { globalThis.fetch = realFetch; }
+  try {
+    const worker = await freshWorker();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; throw new TypeError("fetch failed"); };
+    const r2 = await req(worker, "/oracle", { text: "高数要挂了" }, { ...baseEnv, AI_KEYS: "key-one,key-two" });
+    const d2 = await r2.json();
+    check("Worker 多 Key 网络异常各试一次，全部失败返回 502", r2.status === 502 && calls === 2 && /网络/.test(d2.error || ""), `status=${r2.status} calls=${calls} ${d2.error}`);
+  } finally { globalThis.fetch = realFetch; }
 }
 
 if (failed) {
