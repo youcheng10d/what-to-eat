@@ -68,6 +68,17 @@ async function chat(env, messages, opts) {
   if (!res.ok && res.status === 400) {
     res = await call(false);
   }
+  // 上游 RPM 限流（硅基流动低档位常见）：等约 1.5 秒重试一次；有 Retry-After 就按它，上限 2.5 秒，
+  // 别把前端罗盘 25s / 视觉 20s 的超时吃满。
+  if (!res.ok && res.status === 429) {
+    const ra = Number(res.headers && res.headers.get ? res.headers.get("retry-after") : NaN);
+    const waitMs = Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 2500) : 1500;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    res = await call(true);
+    if (!res.ok && res.status === 400) {
+      res = await call(false);
+    }
+  }
   if (!res.ok) {
     const detail = await res.text();
     return { error: `上游 ${res.status}: ${detail.slice(0, 300) || "(空响应)"}` };

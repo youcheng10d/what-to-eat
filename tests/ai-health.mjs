@@ -111,6 +111,20 @@ const check = (name, cond, detail) => {
   check("网络恢复后同一句话能拿到 AI 签", second.source === "ai", second.source);
 }
 
+// 5) 等待策略：罗盘本地先落位、AI 后台升级；视觉/罗盘超时给慢响应留余量；Worker 对 429 退避重试一次
+{
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+  const appSrc = read("what-to-eat/app.js");
+  const aiSrc = read("what-to-eat/ai.js");
+  const workerSrc = read("ai-worker/index.js");
+  const vision = Number((aiSrc.match(/TIMEOUT_VISION\s*=\s*(\d+)/) || [])[1]);
+  const oracle = Number((aiSrc.match(/TIMEOUT_ORACLE\s*=\s*(\d+)/) || [])[1]);
+  check("罗盘保留 AI 请求并在后台升级", appSrc.includes("const aiPromise = window.AI.oracle(text)") && appSrc.includes("AI 还在解这句签…") && appSrc.includes("upgradeOracleWithAI"), "app.js");
+  check("罗盘 AI 升级有 sequence guard", appSrc.includes("oracleSeq") && appSrc.includes("oracleLast.seq !== seq"), "app.js");
+  check("视觉超时 ≥ 18s、罗盘超时 ≥ 22s", vision >= 18000 && oracle >= 22000, `vision=${vision} oracle=${oracle}`);
+  check("Worker 对 429 退避重试一次", workerSrc.includes("res.status === 429") && workerSrc.includes("retry-after"), "ai-worker/index.js");
+}
+
 if (failed) {
   console.error(`\n${failed} 项回归失败`);
   process.exit(1);

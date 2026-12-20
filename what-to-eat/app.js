@@ -1599,6 +1599,7 @@
   let wheelSpins = 0;
   let oracleBusy = false;
   let oracleLast = null;
+  let oracleSeq = 0;
 
   function buildWheel() {
     if (wheelBuilt || !els.wheel) return;
@@ -1659,6 +1660,56 @@
           <button type="button" class="decide compact" data-action="oracle-pick">就吃这个</button>
         </div>
       </div>`;
+  }
+
+  // AI 解签在后台回来后的升级：本地签已经落位，不让用户干等 17 秒。
+  // 同一句话/同一天由 seed 保证；菜相同就换签文与徽章，菜不同就再落一次位并明确标注「AI 解签」。
+  async function upgradeOracleWithAI(ai, seq) {
+    if (seq !== oracleSeq || !oracleLast || oracleLast.seq !== seq) return;
+    if (els.oracleView && els.oracleView.hidden) {
+      if (els.wheelStatus) els.wheelStatus.hidden = true;
+      return;
+    }
+    const aiDish = oraclePool(ai.constraints, ai.seed);
+    if (!aiDish) return;
+    const cur = oracleLast;
+    const curIdx = WHEEL_CATS.indexOf(cur.dish.category);
+    const newIdx = WHEEL_CATS.indexOf(aiDish.category);
+    const sameSlot = cur.dish.id === aiDish.id || curIdx === newIdx;
+    oracleLast = { r: ai, dish: aiDish, seq, text: cur.text };
+    if (sameSlot) {
+      renderOracle(ai, aiDish);
+    } else {
+      const idx = newIdx < 0 ? ai.seed % WHEEL_CATS.length : newIdx;
+      const base = -idx * 45 + ((ai.seed % 7) - 3);
+      const from = currentRotation(els.wheel);
+      let target = from + 360;
+      target += ((base - target) % 360 + 360) % 360;
+      els.wheel.style.transition = "none";
+      if (reducedMotion) {
+        els.wheel.style.transform = `rotate(${target}deg)`;
+        faceUpHitLabel(idx);
+        renderOracle(ai, aiDish);
+      } else {
+        if (wheelAnim) { try { wheelAnim.cancel(); } catch { /* 已释放 */ } wheelAnim = null; }
+        wheelAnim = spinWheel(from, target, 800, "cubic-bezier(0.16, 0.84, 0.24, 1)");
+        els.wheel.style.transform = `rotate(${from}deg)`;
+        await wheelAnim.finished;
+        els.wheel.style.transform = `rotate(${target}deg)`;
+        wheelAnim.cancel();
+        wheelAnim = null;
+        faceUpHitLabel(idx);
+        markWheelLanding(idx);
+        await wait(120);
+        if (seq !== oracleSeq) return;
+        renderOracle(ai, aiDish);
+      }
+    }
+    if (els.wheelStatus) {
+      els.wheelStatus.hidden = false;
+      els.wheelStatus.textContent = "AI 解签好了";
+      setTimeout(() => { if (els.wheelStatus) els.wheelStatus.hidden = true; }, 2000);
+    }
   }
 
   // 落位后让命中的那个词在屏幕上正立。标签是随父轮盘一起转的，
@@ -1850,6 +1901,8 @@
       return;
     }
     oracleBusy = true;
+    const seq = ++oracleSeq;
+    let aiPending = false;
     // 按钮文案是不依赖动画系统的硬反馈：系统关掉所有动画时，转盘可能被冻结，
     // 但“解签中”三个字一定能告诉用户点击已生效
     const goLabel = els.oracleGo.textContent;
@@ -1887,25 +1940,29 @@
       }
 
       statusTimer = setTimeout(() => {
-        if (els.wheelStatus) els.wheelStatus.hidden = false;
+        if (els.wheelStatus) {
+          els.wheelStatus.textContent = "正在解签…";
+          els.wheelStatus.hidden = false;
+        }
       }, 200);
       // 已知 AI 离线：本地签立刻就回来，仪式感压到 0.6s + 1.4s 落位，不再空转 5 秒
       const health = window.AI && window.AI.health ? await window.AI.health() : null;
       const offline = !health || health.state !== "online";
-      // AI 签最多等 2.5 秒：worker 在校园网里常常连不通，ai.js 自己的超时是 22 秒，
-      // 直接用会让轮盘空转半分钟。模型实测要 18–28 秒，所以这里基本都会落到本地签；
-      // AI 那头回来仍会写进缓存，同一句话下次直接命中。
+      // 本地签先把结果落位（不空等）；AI 签在后台继续等，回来后再升级并标注「AI 解签」。
+      // 模型实测 17–28 秒，超过 2.5 秒也不截断 AI 请求；离线时 ai.js 会直接返回本地签。
+      const aiPromise = window.AI.oracle(text);
       const r = await Promise.race([
-        window.AI.oracle(text),
+        aiPromise,
         wait(2500).then(() => window.AI.localOracle(text)),
       ]);
+      if (seq !== oracleSeq) return;
       clearTimeout(statusTimer);
       statusTimer = null;
       // 模型秒回时轮盘还没转开，先补足 1.2s 再落，避免只抖一下就停
       await wait(Math.max(0, (offline ? 600 : 1200) - (performance.now() - spinStart)));
       if (els.wheelStatus) els.wheelStatus.hidden = true;
       const dish = oraclePool(r.constraints, r.seed);
-      oracleLast = { r, dish };
+      oracleLast = { r, dish, seq, text };
 
       let idx = WHEEL_CATS.indexOf(dish.category);
       if (idx < 0) idx = r.seed % WHEEL_CATS.length;
@@ -1949,6 +2006,25 @@
         await wait(200);
         renderOracle(r, dish);
       }
+      if (!offline && !/^ai/.test(String(r.source))) {
+        aiPending = true;
+        if (els.wheelStatus) {
+          els.wheelStatus.hidden = false;
+          els.wheelStatus.textContent = "AI 还在解这句签…";
+        }
+        aiPromise.then((ai) => {
+          if (seq !== oracleSeq) return;
+          if (!ai || !/^ai/.test(String(ai.source))) {
+            if (els.wheelStatus) {
+              els.wheelStatus.hidden = false;
+              els.wheelStatus.textContent = "AI 解签没回来，先看本地签";
+              setTimeout(() => { if (seq === oracleSeq && els.wheelStatus) els.wheelStatus.hidden = true; }, 2200);
+            }
+            return;
+          }
+          upgradeOracleWithAI(ai, seq).catch(() => {});
+        });
+      }
       const cardEl = els.oracleResult.querySelector(".oracle-card");
       if (cardEl && !reducedMotion) cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
@@ -1958,7 +2034,7 @@
       toast("解签出了点问题，再试一次");
     } finally {
       if (statusTimer) clearTimeout(statusTimer);
-      if (els.wheelStatus) els.wheelStatus.hidden = true;
+      if (els.wheelStatus && !aiPending) els.wheelStatus.hidden = true;
       oracleBusy = false;
       els.oracleGo.disabled = false;
       els.oracleGo.classList.remove("is-spinning");
@@ -1985,12 +2061,16 @@
       return;
     }
     if (e.target.closest('[data-action="oracle-clear"]')) {
+      oracleSeq++;
+      if (els.wheelStatus) els.wheelStatus.hidden = true;
       els.oracleText.value = "";
       els.oracleText.focus();
       els.oracleResult.innerHTML = "";
       return;
     }
     if (e.target.closest('[data-action="oracle-pick"]') && oracleLast) {
+      oracleSeq++;
+      if (els.wheelStatus) els.wheelStatus.hidden = true;
       const d = oracleLast.dish;
       state.dishCount[d.id] = (state.dishCount[d.id] || 0) + 1;
       saveJSON("wte.dishCount", state.dishCount);

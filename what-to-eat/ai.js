@@ -10,14 +10,13 @@
   const CFG_KEY = "wte.aiCfg";
   const CACHE_VERSION = 1;
   const NUTRI_LIMIT = 400;
-  // 罗盘要等签文才能落盘，但 /oracle 是长文生成（实测 18–28s），
-  // 2.5s 必然被 abort、只能落到本地签，所以单独给 22s。
+  // 罗盘：本地签先落位，AI 签在后台继续等（实测 17–28s），超时给 25s，给 429 重试留余量。
   // 营养拆解是后台校准——本地算式已经秒出，用户可以边看边等，超时放宽到 15s。
-  // 视觉接口实测 4–8s，单独给 12s。
+  // 视觉接口实测 13.7s，单独给 20s；2.5s 时界面已先出手动标签，不阻塞体验。
   const TIMEOUT = 2500;
-  const TIMEOUT_ORACLE = 22000;
+  const TIMEOUT_ORACLE = 25000;
   const TIMEOUT_CAL = 15000;
-  const TIMEOUT_VISION = 12000;
+  const TIMEOUT_VISION = 20000;
 
   // 食材名 → 筛选关键词。表里没有的标签一律不进推荐条件，避免模型自由发挥。
   const MAPPING = {
@@ -544,7 +543,7 @@
 
   async function portrait(dataUrl) {
     if (!enabled()) return { source: "off", observations: [], tags: [], summary: "" };
-    // 已知离线就别把照片传上去干等 12 秒：直接让界面切手动标签
+    // 已知离线就别把照片传上去干等 20 秒：直接让界面切手动标签
     const h = await health();
     if (h.state !== "online") return { source: "offline", observations: [], tags: [], summary: "" };
     try {

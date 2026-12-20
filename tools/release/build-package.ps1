@@ -45,8 +45,8 @@ foreach ($img in $bigCovers) {
 Get-ChildItem $SRC -Recurse -File -Filter *.mp4 | Remove-Item -Force -ErrorAction SilentlyContinue
 Get-ChildItem $SRC -Recurse -Directory -Filter node_modules | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $SRC 'docs\images\ai-preview') -Recurse -Force -ErrorAction SilentlyContinue
-# 讨论稿是内部协作文档，不进提交包
-Get-ChildItem (Join-Path $SRC 'docs') -Recurse -File -Filter '*讨论稿*' | Remove-Item -Force -ErrorAction SilentlyContinue
+# 讨论稿与录制操作指南是内部协作文档，不进提交包
+Get-ChildItem (Join-Path $SRC 'docs') -Recurse -File | Where-Object { $_.Name -like '*讨论稿*' -or $_.Name -like '*操作指南*' } | Remove-Item -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $ROOT 'docs\作品介绍文档.md') (Join-Path $OUT '02-作品介绍文档\作品介绍文档.md')
 @"
 # 作品介绍文档（占位说明）
