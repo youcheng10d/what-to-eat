@@ -111,17 +111,29 @@ const check = (name, cond, detail) => {
   check("网络恢复后同一句话能拿到 AI 签", second.source === "ai", second.source);
 }
 
-// 5) 等待策略：罗盘本地先落位、AI 后台升级；视觉/罗盘超时给慢响应留余量；Worker 对 429 退避重试一次
+// 5) 等待策略：AI 在线就等 AI 解签，不再 2.5s 先甩本地签；离线/失败才降级；
+//    探索页与罗盘返回走同一套 140ms 淡出淡入；视觉/罗盘超时留足余量；Worker 对 429 退避重试一次
 {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   const appSrc = read("what-to-eat/app.js");
   const aiSrc = read("what-to-eat/ai.js");
+  const cssSrc = read("what-to-eat/styles.css");
   const workerSrc = read("ai-worker/index.js");
   const vision = Number((aiSrc.match(/TIMEOUT_VISION\s*=\s*(\d+)/) || [])[1]);
   const oracle = Number((aiSrc.match(/TIMEOUT_ORACLE\s*=\s*(\d+)/) || [])[1]);
-  check("罗盘保留 AI 请求并在后台升级", appSrc.includes("const aiPromise = window.AI.oracle(text)") && appSrc.includes("AI 还在解这句签…") && appSrc.includes("upgradeOracleWithAI"), "app.js");
-  check("罗盘 AI 升级有 sequence guard", appSrc.includes("oracleSeq") && appSrc.includes("oracleLast.seq !== seq"), "app.js");
-  check("视觉超时 ≥ 18s、罗盘超时 ≥ 22s", vision >= 18000 && oracle >= 22000, `vision=${vision} oracle=${oracle}`);
+  check("在线时直接等 AI 解签，不再 2.5s 先出本地签",
+    appSrc.includes("const r = await window.AI.oracle(text)") &&
+    !appSrc.includes("wait(2500).then(() => window.AI.localOracle(text))") &&
+    !appSrc.includes("upgradeOracleWithAI") &&
+    appSrc.includes("AI 正在解签…"), "app.js");
+  check("在线却失败时才回本地签并明确说明",
+    appSrc.includes("const aiFailed = !offline") && appSrc.includes("AI 解签没回来，先看本地签"), "app.js");
+  check("离线时仍直接本地签不空等", appSrc.includes("const offline = !health || health.state !== \"online\"") && aiSrc.includes("if (h.state !== \"online\")"), "app.js/ai.js");
+  check("在线等待有秒数反馈与 sequence guard", appSrc.includes("已等 ${waited} 秒") && appSrc.includes("seq !== oracleSeq"), "app.js");
+  check("探索页进入与罗盘返回共用淡出淡入",
+    appSrc.includes("function fadeSwap(swap)") && appSrc.includes("fadeSwap(back)") &&
+    cssSrc.includes(".app > #exploreView") && cssSrc.includes(".app.is-switching > #exploreView:not([hidden])"), "app.js/styles.css");
+  check("视觉超时 ≥ 18s、罗盘超时 ≥ 40s", vision >= 18000 && oracle >= 40000, `vision=${vision} oracle=${oracle}`);
   check("Worker 对 429 退避重试一次", workerSrc.includes("res.status === 429") && workerSrc.includes("retry-after"), "ai-worker/index.js");
 }
 

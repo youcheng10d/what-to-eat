@@ -1173,8 +1173,10 @@ body.modal-open { overflow: hidden; }
 
 /* 切换用 140ms 淡出淡入，替掉原来的 display:none 硬切 */
 .app > #normalView,
+.app > #exploreView,
 .app > #oracleView { transition: opacity 0.14s ease, transform 0.14s ease; }
 .app.is-switching > #normalView:not([hidden]),
+.app.is-switching > #exploreView:not([hidden]),
 .app.is-switching > #oracleView:not([hidden]) {
   opacity: 0;
   transform: translateY(6px);

@@ -10,11 +10,11 @@
   const CFG_KEY = "wte.aiCfg";
   const CACHE_VERSION = 1;
   const NUTRI_LIMIT = 400;
-  // 罗盘：本地签先落位，AI 签在后台继续等（实测 17–28s），超时给 25s，给 429 重试留余量。
+  // 罗盘：AI 在线时直接等 AI 解签（实测 24–33s，超时给 45s，失败才降级本地签）；离线则直接本地签。
   // 营养拆解是后台校准——本地算式已经秒出，用户可以边看边等，超时放宽到 15s。
   // 视觉接口实测 13.7s，单独给 20s；2.5s 时界面已先出手动标签，不阻塞体验。
   const TIMEOUT = 2500;
-  const TIMEOUT_ORACLE = 25000;
+  const TIMEOUT_ORACLE = 45000;
   const TIMEOUT_CAL = 15000;
   const TIMEOUT_VISION = 20000;
 
@@ -60,11 +60,14 @@
     healthMem = null; // 地址变了，探测结果作废
   }
 
-  // —— 可达性探测：/health 探一次，5 分钟内复用 ——
+  // —— 可达性探测：/health 探一次，在线结果 5 分钟内复用 ——
   // 报告实测：大陆网络下 *.workers.dev 常连不上，而页面此前会先空转 2.5s（罗盘）/ 12s（看脸）
   // 才告诉用户“AI 没连上”。先探一次健康状态，已知离线就直接走本地，不再让用户等。
+  // 离线结果只缓存 30 秒：手机先开页面再挂梯子、或 VPN 刚连上握手慢，一次失败不能把 AI 锁死 5 分钟。
   const HEALTH_KEY = "wte.aiHealth";
-  const HEALTH_TTL = 5 * 60 * 1000;
+  const HEALTH_TTL_ON = 5 * 60 * 1000;
+  const HEALTH_TTL_OFF = 30 * 1000;
+  const HEALTH_TIMEOUT = 5000;
   let healthMem = null;
 
   function status() {
@@ -80,12 +83,13 @@
       return healthMem;
     }
     const cached = healthMem || load(HEALTH_KEY, null);
-    if (!(opts && opts.force) && cached && Date.now() - cached.at < HEALTH_TTL) {
+    const ttl = cached && cached.state === "online" ? HEALTH_TTL_ON : HEALTH_TTL_OFF;
+    if (!(opts && opts.force) && cached && Date.now() - cached.at < ttl) {
       healthMem = cached;
       return cached;
     }
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3000);
+    const timer = setTimeout(() => ctrl.abort(), HEALTH_TIMEOUT);
     let state = "offline";
     let detail = null;
     try {
@@ -640,6 +644,14 @@
       // 失败（超时/网络/5xx）不写缓存：同一句话下次还要有机会拿到 AI 签
       return localOracle(text);
     }
+  }
+
+  // 网络恢复（例如刚挂上梯子）时清掉离线探测缓存，下一次操作立即重试 AI，不用干等 TTL
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("online", () => {
+      healthMem = null;
+      try { localStorage.removeItem(HEALTH_KEY); } catch (e) { /* 隐私模式忽略 */ }
+    });
   }
 
   window.AI = {

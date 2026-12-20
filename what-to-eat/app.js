@@ -1292,12 +1292,27 @@
     // 进罗盘不自动聚焦输入框：避免手机一进来就弹键盘挡住转盘
     scrollToEl(els.oracleView, 12);
   }
+  // 统一的 140ms 淡出淡入：推荐页、探索页、罗盘子页之间的切换都走这里，不再有硬切
+  function fadeSwap(swap) {
+    const app = document.querySelector(".app");
+    if (reducedMotion || !app) { swap(); return; }
+    if (app.classList.contains("is-switching")) { swap(); return; }
+    app.classList.add("is-switching");
+    setTimeout(() => {
+      swap();
+      requestAnimationFrame(() => requestAnimationFrame(() => app.classList.remove("is-switching")));
+    }, 140);
+  }
   function closeOracle() {
     if (!els.exploreView || !els.oracleView) return;
-    els.oracleView.hidden = true;
-    els.exploreView.hidden = false;
-    exploreSub = "grid";
-    scrollToEl(els.exploreView, 12);
+    const back = () => {
+      els.oracleView.hidden = true;
+      els.exploreView.hidden = false;
+      exploreSub = "grid";
+      scrollToEl(els.exploreView, 12);
+    };
+    if (els.oracleView.hidden) { back(); return; }
+    fadeSwap(back);
   }
   function setMode(mode) {
     if (!els.normalView || !els.exploreView) return;
@@ -1306,7 +1321,6 @@
       return;
     }
     modeScroll[currentMode] = window.scrollY;
-    const app = document.querySelector(".app");
     const swap = () => {
       els.normalView.hidden = mode !== "normal";
       els.exploreView.hidden = mode !== "explore";
@@ -1322,12 +1336,7 @@
       else window.scrollTo({ top: modeScroll[mode] || 0 });
     };
     // 硬切会让「入场有动效、切换零过渡」显得割裂；这里做 140ms 淡出淡入，并保留各自滚动位置
-    if (reducedMotion || !app) { swap(); return; }
-    app.classList.add("is-switching");
-    setTimeout(() => {
-      swap();
-      requestAnimationFrame(() => requestAnimationFrame(() => app.classList.remove("is-switching")));
-    }, 140);
+    fadeSwap(swap);
   }
   modeTabs.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   const featOracleBtn = $("#featOracleBtn");
@@ -1627,7 +1636,7 @@
     return pool[seed % pool.length];
   }
 
-  function renderOracle(r, dish) {
+  function renderOracle(r, dish, opts) {
     const c = r.constraints || {};
     const bits = [];
     if (c.category) bits.push(c.category);
@@ -1636,10 +1645,11 @@
     (c.avoid || []).forEach((a) => bits.push("避开" + a));
     const isAI = String(r.source).indexOf("ai") === 0;
     const srcBadge = `<em class="oracle-src${isAI ? " is-ai" : ""}">${isAI ? "AI 解签" : "本地签文"}</em>`;
-    // 离线时把话说在明面上：这不是 AI 解的签，别让用户以为是模型输出
+    // 只有在线却拿不到 AI 签、或确实离线/未配置时才落到本地签：把原因说在明面上，别让用户以为是模型输出
     const aiState = window.AI && window.AI.status ? window.AI.status() : "unknown";
-    const offlineNote = !isAI && aiState !== "online"
-      ? `<p class="oracle-why">${aiState === "unconfigured" ? "没配 AI 服务，先给你本地签。" : "AI 服务没连上，先给你本地签。"}</p>` : "";
+    const aiFailed = !!(opts && opts.aiFailed);
+    const offlineNote = !isAI
+      ? `<p class="oracle-why">${aiFailed ? "AI 解签没回来，先看本地签。" : aiState === "unconfigured" ? "没配 AI 服务，先给你本地签。" : "AI 服务没连上，先给你本地签。"}</p>` : "";
     els.oracleResult.innerHTML = `
       <div class="oracle-card">
         <p class="oracle-sign">「${r.sign}」</p>
@@ -1660,56 +1670,6 @@
           <button type="button" class="decide compact" data-action="oracle-pick">就吃这个</button>
         </div>
       </div>`;
-  }
-
-  // AI 解签在后台回来后的升级：本地签已经落位，不让用户干等 17 秒。
-  // 同一句话/同一天由 seed 保证；菜相同就换签文与徽章，菜不同就再落一次位并明确标注「AI 解签」。
-  async function upgradeOracleWithAI(ai, seq) {
-    if (seq !== oracleSeq || !oracleLast || oracleLast.seq !== seq) return;
-    if (els.oracleView && els.oracleView.hidden) {
-      if (els.wheelStatus) els.wheelStatus.hidden = true;
-      return;
-    }
-    const aiDish = oraclePool(ai.constraints, ai.seed);
-    if (!aiDish) return;
-    const cur = oracleLast;
-    const curIdx = WHEEL_CATS.indexOf(cur.dish.category);
-    const newIdx = WHEEL_CATS.indexOf(aiDish.category);
-    const sameSlot = cur.dish.id === aiDish.id || curIdx === newIdx;
-    oracleLast = { r: ai, dish: aiDish, seq, text: cur.text };
-    if (sameSlot) {
-      renderOracle(ai, aiDish);
-    } else {
-      const idx = newIdx < 0 ? ai.seed % WHEEL_CATS.length : newIdx;
-      const base = -idx * 45 + ((ai.seed % 7) - 3);
-      const from = currentRotation(els.wheel);
-      let target = from + 360;
-      target += ((base - target) % 360 + 360) % 360;
-      els.wheel.style.transition = "none";
-      if (reducedMotion) {
-        els.wheel.style.transform = `rotate(${target}deg)`;
-        faceUpHitLabel(idx);
-        renderOracle(ai, aiDish);
-      } else {
-        if (wheelAnim) { try { wheelAnim.cancel(); } catch { /* 已释放 */ } wheelAnim = null; }
-        wheelAnim = spinWheel(from, target, 800, "cubic-bezier(0.16, 0.84, 0.24, 1)");
-        els.wheel.style.transform = `rotate(${from}deg)`;
-        await wheelAnim.finished;
-        els.wheel.style.transform = `rotate(${target}deg)`;
-        wheelAnim.cancel();
-        wheelAnim = null;
-        faceUpHitLabel(idx);
-        markWheelLanding(idx);
-        await wait(120);
-        if (seq !== oracleSeq) return;
-        renderOracle(ai, aiDish);
-      }
-    }
-    if (els.wheelStatus) {
-      els.wheelStatus.hidden = false;
-      els.wheelStatus.textContent = "AI 解签好了";
-      setTimeout(() => { if (els.wheelStatus) els.wheelStatus.hidden = true; }, 2000);
-    }
   }
 
   // 落位后让命中的那个词在屏幕上正立。标签是随父轮盘一起转的，
@@ -1902,7 +1862,7 @@
     }
     oracleBusy = true;
     const seq = ++oracleSeq;
-    let aiPending = false;
+    let statusHold = false;
     // 按钮文案是不依赖动画系统的硬反馈：系统关掉所有动画时，转盘可能被冻结，
     // 但“解签中”三个字一定能告诉用户点击已生效
     const goLabel = els.oracleGo.textContent;
@@ -1911,6 +1871,7 @@
     els.oracleGo.setAttribute("aria-busy", "true");
     els.oracleGo.textContent = "解签中";
     let statusTimer = null;
+    let waitTimer = null;
     try {
       els.wheelStage.hidden = false;
       els.oracleResult.innerHTML = "";
@@ -1945,20 +1906,32 @@
           els.wheelStatus.hidden = false;
         }
       }, 200);
-      // 已知 AI 离线：本地签立刻就回来，仪式感压到 0.6s + 1.4s 落位，不再空转 5 秒
+      // 先确认 AI 服务是否在线：在线就安心等 AI 解签，不再 2.5 秒先甩一个本地签——
+      // 明明连得上却先显示“本地签文”很掉价；只有确实离线或 AI 失败时才降级。
       const health = window.AI && window.AI.health ? await window.AI.health() : null;
       const offline = !health || health.state !== "online";
-      // 本地签先把结果落位（不空等）；AI 签在后台继续等，回来后再升级并标注「AI 解签」。
-      // 模型实测 17–28 秒，超过 2.5 秒也不截断 AI 请求；离线时 ai.js 会直接返回本地签。
-      const aiPromise = window.AI.oracle(text);
-      const r = await Promise.race([
-        aiPromise,
-        wait(2500).then(() => window.AI.localOracle(text)),
-      ]);
       if (seq !== oracleSeq) return;
-      clearTimeout(statusTimer);
-      statusTimer = null;
-      // 模型秒回时轮盘还没转开，先补足 1.2s 再落，避免只抖一下就停
+      if (!offline) {
+        if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+        if (els.wheelStatus) {
+          els.wheelStatus.textContent = "AI 正在解签…";
+          els.wheelStatus.hidden = false;
+          let waited = 0;
+          waitTimer = setInterval(() => {
+            waited += 1;
+            if (els.wheelStatus && !els.wheelStatus.hidden) {
+              els.wheelStatus.textContent = `AI 正在解签… 已等 ${waited} 秒`;
+            }
+          }, 1000);
+        }
+      }
+      // 在线：一直等 AI 签（ai.js 超时 45s，失败/429 用尽会自己回本地签）；离线：拿到本地签就落位
+      const r = await window.AI.oracle(text);
+      if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
+      if (seq !== oracleSeq) return;
+      if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+      const aiFailed = !offline && !/^ai/.test(String(r.source));
+      // 模型秒回（或命中缓存）时轮盘还没转开，先补足 1.2s 再落，避免只抖一下就停
       await wait(Math.max(0, (offline ? 600 : 1200) - (performance.now() - spinStart)));
       if (els.wheelStatus) els.wheelStatus.hidden = true;
       const dish = oraclePool(r.constraints, r.seed);
@@ -1987,7 +1960,7 @@
         wheelAnim.cancel();
         wheelAnim = null;
         faceUpHitLabel(idx);
-        renderOracle(r, dish);
+        renderOracle(r, dish, { aiFailed });
       } else {
         // 从当前角度接力，至少再转一圈半，再减速停在品类中心
         const cur = currentRotation(els.wheel);
@@ -2004,26 +1977,15 @@
         wheelAnim = null;
         markWheelLanding(idx);
         await wait(200);
-        renderOracle(r, dish);
+        renderOracle(r, dish, { aiFailed });
       }
-      if (!offline && !/^ai/.test(String(r.source))) {
-        aiPending = true;
-        if (els.wheelStatus) {
-          els.wheelStatus.hidden = false;
-          els.wheelStatus.textContent = "AI 还在解这句签…";
-        }
-        aiPromise.then((ai) => {
-          if (seq !== oracleSeq) return;
-          if (!ai || !/^ai/.test(String(ai.source))) {
-            if (els.wheelStatus) {
-              els.wheelStatus.hidden = false;
-              els.wheelStatus.textContent = "AI 解签没回来，先看本地签";
-              setTimeout(() => { if (seq === oracleSeq && els.wheelStatus) els.wheelStatus.hidden = true; }, 2200);
-            }
-            return;
-          }
-          upgradeOracleWithAI(ai, seq).catch(() => {});
-        });
+      if (!offline && !aiFailed && els.wheelStatus) {
+        statusHold = true;
+        els.wheelStatus.hidden = false;
+        els.wheelStatus.textContent = "AI 解签好了";
+        setTimeout(() => { if (seq === oracleSeq && els.wheelStatus) els.wheelStatus.hidden = true; }, 1800);
+      } else if (aiFailed) {
+        toast("AI 解签没回来，先看本地签");
       }
       const cardEl = els.oracleResult.querySelector(".oracle-card");
       if (cardEl && !reducedMotion) cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2034,7 +1996,8 @@
       toast("解签出了点问题，再试一次");
     } finally {
       if (statusTimer) clearTimeout(statusTimer);
-      if (els.wheelStatus && !aiPending) els.wheelStatus.hidden = true;
+      if (waitTimer) clearInterval(waitTimer);
+      if (els.wheelStatus && !statusHold) els.wheelStatus.hidden = true;
       oracleBusy = false;
       els.oracleGo.disabled = false;
       els.oracleGo.classList.remove("is-spinning");
