@@ -43,10 +43,14 @@
     const pos = lastIndexOfRe(posSrc, posRe);
     const neg = lastIndexOfRe(negSrc, negRe);
     if (pos < 0 || neg < 0) return null;
+    const keepPos = pos > neg;
+    // 提示里的先后必须跟输入一致：按实际位置决定谁说在前，再说按后一句算。
+    const first = keepPos ? negName : posName;
+    const last = keepPos ? posName : negName;
     return {
       type,
-      keepPos: pos > neg,
-      note: `你先说了“${negName}”，后面又说“${posName}”，这次按后一句算。`,
+      keepPos,
+      note: `你先说了“${first}”，后面又说“${last}”，这次按后一句算。`,
     };
   }
 

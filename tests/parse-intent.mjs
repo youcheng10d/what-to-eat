@@ -73,6 +73,20 @@ for (const [text, type] of [
   const { conflicts } = API.inspect("不能吃辣", null);
   check("「不能吃辣」不误判成想吃辣", conflicts.length === 0, JSON.stringify(conflicts));
 }
+// 冲突提示的先后顺序必须与输入一致，并且与 keepPos 自洽（不能提示「按后一句算」却按前一句裁）。
+for (const [text, first, last, keepPos] of [
+  ["想吃辣但是不想吃辣", "想吃辣", "不吃辣", false],
+  ["不想吃辣但是想吃辣", "不吃辣", "想吃辣", true],
+  ["我不喜欢肉肉，想吃肉", "不吃肉", "想吃肉", true],
+  ["想吃肉但不想吃肉", "想吃肉", "不吃肉", false],
+]) {
+  const c = API.inspect(text, null).conflicts[0];
+  check(
+    `「${text}」提示先后与裁决自洽`,
+    !!c && c.keepPos === keepPos && c.note === `你先说了“${first}”，后面又说“${last}”，这次按后一句算。`,
+    JSON.stringify(c)
+  );
+}
 {
   const [no, yes] = await Promise.all([
     API.recommend({ text: "想吃辣但是不想吃辣", mode: 1, override: { spicy: "no" } }),
