@@ -2,8 +2,8 @@
 # 只打包运行与评审需要的文件，排除 data/raw、压缩包、测试产物和未跟踪目录。
 $ErrorActionPreference = 'Stop'
 $ROOT = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$OUT = Join-Path $ROOT '吃嘛-参赛提交包-v2.6.2'
-$VERSION = 'v2.6.2 / build 20261219-a'
+$OUT = Join-Path $ROOT '吃嘛-参赛提交包-v2.6.3'
+$VERSION = 'v2.6.3 / build 20261220-a'
 
 if (Test-Path $OUT) { Remove-Item $OUT -Recurse -Force }
 $dirs = @('01-源码', '02-作品介绍文档', '03-演示视频', '04-离线体验', '05-界面截图', '06-数据采集素材')
@@ -31,6 +31,11 @@ Remove-Item (Join-Path $SRC 'tools\oracle-lab') -Recurse -Force -ErrorAction Sil
 Remove-Item (Join-Path $SRC 'tools\ui-audit\report') -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $ROOT '.github\workflows') (Join-Path $SRC '.github\workflows') -Recurse
 Copy-Item (Join-Path $ROOT '.github\ISSUE_TEMPLATE') (Join-Path $SRC '.github\ISSUE_TEMPLATE') -Recurse
+# Worker 源码（只放 index.js 与 wrangler.toml，不含 .dev.vars / .wrangler 等本地密钥与缓存）
+$AW = Join-Path $SRC 'ai-worker'
+New-Item -ItemType Directory -Force $AW | Out-Null
+Copy-Item (Join-Path $ROOT 'ai-worker\index.js') $AW
+Copy-Item (Join-Path $ROOT 'ai-worker\wrangler.toml') $AW
 
 # —— 文档 ——
 Copy-Item (Join-Path $ROOT 'docs') (Join-Path $SRC 'docs') -Recurse
@@ -97,19 +102,19 @@ if (Test-Path $photoDir) {
 - 离线主路径：04-离线体验/吃嘛-离线版.html（双击即开，无需网络）
 
 ## 目录
-- 01-源码：当前完整源码、测试、工具、文档；what-to-eat/index.html 可直接双击运行
+- 01-源码：当前完整源码（含 ai-worker）、测试、工具、文档；what-to-eat/index.html 可直接双击运行
 - 02-作品介绍文档：Markdown 版 + docx 占位说明（需重新导出）
 - 03-演示视频：待放入新版 mp4
-- 04-离线体验：2.8MB 单文件离线版
+- 04-离线体验：约 2.3MB 单文件离线版
 - 05-界面截图：375/390 首屏、食记、菜单、三卡、帮助
 - 06-数据采集素材：6 张样例 + 完整素材说明
 
 ## 本版重点（$VERSION）
-- 顶部导航：推荐页 / 探索页
-- 探索页：食堂罗盘、淘汰赛（3/5/7 + 守擂）、本周食记（热量预算/补记/撤销/分享卡）、一周菜单（按周存档）
-- 推荐：数字热量硬上限（“300 kcal 以内”真正生效）、食记一键出卡
-- 小屏：375×667 档案弹层与主按钮进首屏；食记键盘焦点恢复
-- Pro / Flash 双版本、12 个 Node 测试、CI、离线包
+- 档口直达：输入档口名（完整名或唯一前缀）提示已选档口，只推荐该档口菜品；其他条件照常放宽
+- 罗盘：在线直等 AI 解签并显示已等秒数；解签换 DeepSeek-V4.1-Flash（端到端约 2–4 秒）；Worker 多 Key 轮转 + 429 并发对冲，前端 502 重试
+- 冲突提示按输入实际先后输出；数据仍为 2373 道 / 65 档口
+- 顶部导航：推荐页 / 探索页；探索页：食堂罗盘、淘汰赛（3/5/7 + 守擂）、本周食记、一周菜单
+- Pro / Flash 双版本、12 个 Node 测试、CI 13 步、离线包
 
 ## 验收
 ``````bash

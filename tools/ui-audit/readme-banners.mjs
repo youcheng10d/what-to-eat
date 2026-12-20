@@ -199,7 +199,7 @@ body { width: 1024px; height: 536px; }
     <div class="en">WHAT TO EAT</div>
     <div class="slogan">说一句偏好，<br>替你把今天这顿定了。</div>
     <div class="stats">2373 道菜 · 65 个档口 · 2 个食堂</div>
-    <div class="pill">v2.6.2 · Flash / Pro 双版本 · 纯前端零后端</div>
+    <div class="pill">v2.6.3 · Flash / Pro 双版本 · 纯前端零后端</div>
   </div>
   <div class="right">
     <div class="phone a"><img src="${PRO_HOME}"></div>

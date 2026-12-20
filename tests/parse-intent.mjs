@@ -114,7 +114,7 @@ for (const [text, first, last, keepPos] of [
   check("冷启动首卡不出现“换个口味”探索位", explore === 0, `探索 ${explore} 次`);
 }
 
-// —— 档口提示（v2.6.2）：完整名/唯一前缀/归一/最长匹配/歧义/误伤剥离/放宽/三卡同档口/滑窗/理由 ——
+// —— 档口提示（v2.6.3）：完整名/唯一前缀/归一/最长匹配/歧义/误伤剥离/放宽/三卡同档口/滑窗/理由 ——
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 {
   const stallOf = (t) => API.inspect(t, null).stall;
