@@ -200,6 +200,8 @@ node tests/flavor-matrix.mjs
 # 4. 部署 AI 代理
 cd ai-worker
 wrangler secret put AI_KEY
+# 可选：多把 key 用英文逗号分隔，按请求轮转、某把 429 立刻换下一把
+wrangler secret put AI_KEYS
 wrangler deploy
 ```
 

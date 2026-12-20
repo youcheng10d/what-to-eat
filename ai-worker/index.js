@@ -5,6 +5,7 @@
 //   npm i -g wrangler
 //   wrangler login
 //   wrangler secret put AI_KEY          # 任意 OpenAI 兼容服务的 key
+//   wrangler secret put AI_KEYS         # 可选，多把 key 用英文逗号分隔，按请求轮转 + 429 立即换下一把/并发对冲
 //   wrangler secret put VISION_KEY      # 可选，视觉模型单独一套时填
 //   wrangler deploy
 // 部署完把 https://<name>.<account>.workers.dev 填进应用（页脚「AI 设置」）。
@@ -37,68 +38,127 @@ function pickJSON(text) {
   }
 }
 
+// 多把 Key：AI_KEYS（英文逗号分隔）优先，单把 AI_KEY 继续兼容；视觉单独配了 VISION_KEYS / VISION_KEY
+// 就排在前面，其余回落到文本 Key。Key 只留在 Worker 里，前端永远拿不到。
+function keyList(env, vision) {
+  const raw = vision
+    ? [env.VISION_KEYS, env.VISION_KEY, env.AI_KEYS, env.AI_KEY]
+    : [env.AI_KEYS, env.AI_KEY];
+  const keys = raw.filter(Boolean).join(",").split(",").map((s) => s.trim()).filter(Boolean);
+  return [...new Set(keys)];
+}
+// 每个 Worker 实例各记各的游标，多把 Key 时自然把并发摊开
+let keyCursor = 0;
+
+// 429 对冲并发数：实测 Cloudflare 出口到硅基流动会被按出口/连接限流——同一把 Key 本机直连 /models 8/8 成功，
+// 经 Worker 出口 7/8 报 429；同一次调用里串行重试共用同一条被限流的连接，几乎全败。
+// 并发新开 3 条请求各自有独立命中率，谁先 200 用谁，其余 abort；最多 2 批，总耗时仍在前端超时内。
+const HEDGE = 3;
+const HEDGE_ROUNDS = 2;
+
 async function chat(env, messages, opts) {
   const o = opts || {};
-  const base = (o.vision ? env.VISION_BASE : env.AI_BASE) || "https://api.deepseek.com";
-  // secret 是整行粘贴进来的，末尾常带换行/空格；带进 Authorization 头会让上游直接 400 空响应。
-  const key = ((o.vision ? env.VISION_KEY || env.AI_KEY : env.AI_KEY) || "").trim();
+  const base = ((o.vision ? env.VISION_BASE : env.AI_BASE) || "https://api.deepseek.com").replace(/\/+$/, "");
   const model = ((o.model || (o.vision ? env.VISION_MODEL : env.TEXT_MODEL)) || "deepseek-chat").trim();
-  if (!key) return { error: "未配置 API Key" };
   if (!model) return { error: "未配置模型名" };
+  const keys = keyList(env, o.vision);
+  if (!keys.length) return { error: "未配置 API Key" };
 
-  const url = base.replace(/\/+$/, "") + "/chat/completions";
-  const call = (jsonMode) => fetch(url, {
+  const url = base + "/chat/completions";
+  // secret 是整行粘贴进来的，末尾常带换行/空格；带进 Authorization 头会让上游直接 400 空响应。keyList 已 trim。
+  const makeBody = (jsonMode) => JSON.stringify({
+    model,
+    messages,
+    temperature: o.temperature == null ? 0.4 : o.temperature,
+    max_tokens: o.maxTokens || 2000,
+    // 部分国产文本模型默认开思考模式，会把 token 全烧在推理上导致 content 为空，这里显式关掉。
+    // 注意：实测 GLM-5.3-Flash 不认这两个参数，照旧思考 2400–3600 字、拖到 20–30s；解签请用不思考的模型。
+    // 视觉模型（Qwen3-VL-8B-Instruct）不认这个参数，传了会直接 400，所以只对文本模型加。
+    ...(o.vision ? {} : { enable_thinking: false, thinking: { type: "disabled" } }),
+    // 不是所有 OpenAI 兼容服务都实现了 json_object（硅基流动的部分 Qwen 模型会直接 400），
+    // 所以下面留了一次去掉该参数的重试；解析侧本来就有 pickJSON 兜底。
+    ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+  });
+  const send = (key, jsonMode, signal) => fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer " + key },
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: o.temperature == null ? 0.4 : o.temperature,
-      max_tokens: o.maxTokens || 2000,
-      // 部分国产文本模型默认开思考模式，会把 token 全烧在推理上导致 content 为空，这里显式关掉。
-      // 视觉模型（Qwen3-VL-Instruct）不认这个参数，传了会直接 400，所以只对文本模型加。
-      ...(o.vision ? {} : { enable_thinking: false, thinking: { type: "disabled" } }),
-      // 不是所有 OpenAI 兼容服务都实现了 json_object（硅基流动的部分 Qwen 模型会直接 400），
-      // 所以下面留了一次去掉该参数的重试；解析侧本来就有 pickJSON 兜底。
-      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
-    }),
+    body: makeBody(jsonMode),
+    signal,
   });
+  const parse = async (res) => {
+    const data = await res.json();
+    const choice = (data.choices && data.choices[0]) || {};
+    const msg = choice.message || {};
+    // 部分模型的可见输出为空、正文落在 reasoning_content（实测 GLM-5.3-Flash 如此），两手都接。
+    const text = msg.content || msg.reasoning_content;
+    if (!text) {
+      return {
+        error: "模型返回空 content",
+        finish: choice.finish_reason,
+        msgKeys: Object.keys(msg),
+        usage: data.usage,
+        raw: JSON.stringify(data).slice(0, 400),
+      };
+    }
+    const parsed = pickJSON(text);
+    return parsed ? { data: parsed } : { error: "模型没有返回合法 JSON", raw: String(text || "").slice(0, 400) };
+  };
+  // 单把 Key 试一次；400 视为上游不认 json_object，去掉参数用同一把 Key 再试一次
+  const attempt = async (key, signal) => {
+    try {
+      let res = await send(key, true, signal);
+      if (!res.ok && res.status === 400) res = await send(key, false, signal);
+      if (res.ok) return { res };
+      const detail = await res.text().catch(() => "");
+      const ra = Number(res.headers && res.headers.get ? res.headers.get("retry-after") : NaN);
+      return { err: { status: res.status, detail: detail.slice(0, 300) || "(空响应)", retryAfter: Number.isFinite(ra) ? ra : NaN } };
+    } catch (e) {
+      return { err: { status: "网络", detail: String((e && e.message) || e), retryAfter: NaN } };
+    }
+  };
 
-  let res = await call(true);
-  if (!res.ok && res.status === 400) {
-    res = await call(false);
+  // 起始 Key 按请求轮转，多把 Key 时自然摊开并发
+  const start = keyCursor++ % keys.length;
+  const order = keys.map((_, i) => keys[(start + i) % keys.length]);
+
+  // 第一轮：按 Key 顺序各试一次，一把被限流立刻换下一把
+  let last = { status: "网络", detail: "(空响应)", retryAfter: NaN };
+  let got429 = false;
+  for (const key of order) {
+    const r = await attempt(key);
+    if (r.res) return parse(r.res);
+    last = r.err;
+    if (last.status === 429) got429 = true;
   }
-  // 上游 RPM 限流（硅基流动低档位常见）：等约 1.5 秒重试一次；有 Retry-After 就按它，上限 2.5 秒，
-  // 别把前端罗盘 25s / 视觉 20s 的超时吃满。
-  if (!res.ok && res.status === 429) {
-    const ra = Number(res.headers && res.headers.get ? res.headers.get("retry-after") : NaN);
-    const waitMs = Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 2500) : 1500;
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
-    res = await call(true);
-    if (!res.ok && res.status === 400) {
-      res = await call(false);
+  // 只有 429 才进入并发对冲；鉴权/参数/网络错误重复发也没用
+  if (!got429) return { error: `上游 ${last.status}: ${last.detail}` };
+
+  for (let round = 0; round < HEDGE_ROUNDS; round++) {
+    if (round > 0) {
+      const waitMs = Number.isFinite(last.retryAfter) && last.retryAfter > 0 ? Math.min(last.retryAfter * 1000, 1500) : 600;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+    const ctrls = [];
+    const tasks = [];
+    for (let i = 0; i < HEDGE; i++) {
+      const ctrl = new AbortController();
+      ctrls.push(ctrl);
+      tasks.push(attempt(order[i % order.length], ctrl.signal).then((r) => {
+        if (r.res) return { res: r.res, i };
+        throw r.err;
+      }));
+    }
+    try {
+      const win = await Promise.any(tasks);
+      ctrls.forEach((c, i) => { if (i !== win.i) c.abort(); });
+      return parse(win.res);
+    } catch (agg) {
+      const errs = ((agg && agg.errors) || []).filter(Boolean);
+      last = errs.find((e) => e.status !== 429) || errs[0] || last;
+      if (!errs.some((e) => e.status === 429)) break;
     }
   }
-  if (!res.ok) {
-    const detail = await res.text();
-    return { error: `上游 ${res.status}: ${detail.slice(0, 300) || "(空响应)"}` };
-  }
-  const data = await res.json();
-  const choice = (data.choices && data.choices[0]) || {};
-  const msg = choice.message || {};
-  // 部分模型的可见输出为空、正文落在 reasoning_content（实测 GLM-5.3-Flash 如此），两手都接。
-  const text = msg.content || msg.reasoning_content;
-  if (!text) {
-    return {
-      error: "模型返回空 content",
-      finish: choice.finish_reason,
-      msgKeys: Object.keys(msg),
-      usage: data.usage,
-      raw: JSON.stringify(data).slice(0, 400),
-    };
-  }
-  const parsed = pickJSON(text);
-  return parsed ? { data: parsed } : { error: "模型没有返回合法 JSON", raw: String(text || "").slice(0, 400) };
+  return { error: `上游 ${last.status}: ${last.detail || "(空响应)"}` };
 }
 
 const NUTRITION_SYSTEM = `你是大学食堂的营养拆解助手。用户给你一道真实在售的菜品，你估算它的主要原料与可食部克数。
@@ -143,15 +203,17 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/health") {
+      const textKeys = keyList(env, false).length;
       return json({
         ok: true,
-        text: !!(env.AI_KEY && (env.TEXT_MODEL || "deepseek-chat")),
-        vision: !!(env.VISION_MODEL && (env.VISION_KEY || env.AI_KEY)),
+        text: textKeys > 0 && !!(env.TEXT_MODEL || "deepseek-chat"),
+        vision: keyList(env, true).length > 0 && !!env.VISION_MODEL,
+        keys: textKeys,
       });
     }
     // 换模型时的排障入口：用 Worker 自己的 key 代查上游模型列表，key 不出站。
     if (url.pathname === "/models" && request.method === "GET") {
-      const key = (env.AI_KEY || "").trim();
+      const key = keyList(env, false)[0] || "";
       if (!key) return json({ error: "未配置 API Key" }, 400);
       const base = (env.AI_BASE || "").replace(/\/+$/, "");
       const res = await fetch(base + "/models", { headers: { authorization: "Bearer " + key } });
@@ -194,7 +256,7 @@ export default {
         const r = await chat(env, [
           { role: "system", content: ORACLE_SYSTEM },
           { role: "user", content: text },
-        ], { temperature: 0.9, maxTokens: 1000 });
+        ], { temperature: 0.9, maxTokens: 500 }); // 实测合法输出约 60–140 token，留 500 足够，防止异常模型烧 token
         if (r.error) return json(r, 502);
         return json(r.data);
       }

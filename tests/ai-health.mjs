@@ -111,6 +111,38 @@ const check = (name, cond, detail) => {
   check("网络恢复后同一句话能拿到 AI 签", second.source === "ai", second.source);
 }
 
+// 4b) Worker 上游偶发 429 回 502：前端换新请求重试，最多 3 次；只有一直失败才回本地签
+{
+  let oracleCalls = 0;
+  const AI = boot({
+    worker: "https://up-flaky.example",
+    fetchImpl: async (url) => {
+      if (String(url).endsWith("/health")) return { ok: true, json: async () => ({ ok: true, text: true }) };
+      if (String(url).endsWith("/oracle")) {
+        oracleCalls++;
+        if (oracleCalls === 1) return { ok: false, status: 502, json: async () => ({ error: "上游 429" }) };
+        return { ok: true, json: async () => ({ sign: "第二次成功", topic: "", category: "", tags: [], flavors: [], avoid: [] }) };
+      }
+      throw new Error("unexpected " + url);
+    },
+  });
+  const r = await AI.oracle("月底没钱");
+  check("上游 502 时换新请求重试并拿到 AI 签", r.source === "ai" && r.sign === "第二次成功" && oracleCalls === 2, `${r.source}/${r.sign}/calls=${oracleCalls}`);
+}
+{
+  let oracleCalls = 0;
+  const AI = boot({
+    worker: "https://up-down.example",
+    fetchImpl: async (url) => {
+      if (String(url).endsWith("/health")) return { ok: true, json: async () => ({ ok: true, text: true }) };
+      if (String(url).endsWith("/oracle")) { oracleCalls++; return { ok: false, status: 502, json: async () => ({ error: "上游 429" }) }; }
+      throw new Error("unexpected " + url);
+    },
+  });
+  const r = await AI.oracle("月底没钱");
+  check("连续 502 最多试 3 次后回本地签", r.source === "local" && oracleCalls === 3, `${r.source}/calls=${oracleCalls}`);
+}
+
 // 5) 等待策略：AI 在线就等 AI 解签，不再 2.5s 先甩本地签；离线/失败才降级；
 //    探索页与罗盘返回走同一套 140ms 淡出淡入；视觉/罗盘超时留足余量；Worker 对 429 退避重试一次
 {
@@ -130,11 +162,18 @@ const check = (name, cond, detail) => {
     appSrc.includes("const aiFailed = !offline") && appSrc.includes("AI 解签没回来，先看本地签"), "app.js");
   check("离线时仍直接本地签不空等", appSrc.includes("const offline = !health || health.state !== \"online\"") && aiSrc.includes("if (h.state !== \"online\")"), "app.js/ai.js");
   check("在线等待有秒数反馈与 sequence guard", appSrc.includes("已等 ${waited} 秒") && appSrc.includes("seq !== oracleSeq"), "app.js");
+  check("罗盘对 Worker 502 换新请求最多重试 3 次，真超时不追加", aiSrc.includes("attempt < 3") && aiSrc.includes("AbortError") && aiSrc.includes("deadline - 1200"), "ai.js");
   check("探索页进入与罗盘返回共用淡出淡入",
     appSrc.includes("function fadeSwap(swap)") && appSrc.includes("fadeSwap(back)") &&
     cssSrc.includes(".app > #exploreView") && cssSrc.includes(".app.is-switching > #exploreView:not([hidden])"), "app.js/styles.css");
   check("视觉超时 ≥ 18s、罗盘超时 ≥ 40s", vision >= 18000 && oracle >= 40000, `vision=${vision} oracle=${oracle}`);
-  check("Worker 对 429 退避重试一次", workerSrc.includes("res.status === 429") && workerSrc.includes("retry-after"), "ai-worker/index.js");
+  check("Worker 多 Key 轮转 + 429 并发对冲 + json_object 回退",
+    workerSrc.includes("function keyList") && workerSrc.includes("AI_KEYS") && workerSrc.includes("keyCursor++") &&
+    workerSrc.includes("const HEDGE = 3") && workerSrc.includes("Promise.any") && workerSrc.includes("AbortController") &&
+    workerSrc.includes("retry-after") && workerSrc.includes("maxTokens: 500"), "ai-worker/index.js");
+  const workerToml = read("ai-worker/wrangler.toml");
+  check("罗盘文本模型不是会偷偷思考的 GLM-5.3-Flash",
+    /TEXT_MODEL\s*=\s*"deepseek-ai\/DeepSeek-V4\.1-Flash"/.test(workerToml) && !/TEXT_MODEL\s*=\s*"[^"]*GLM-5\.3-Flash/.test(workerToml), "ai-worker/wrangler.toml");
 }
 
 if (failed) {

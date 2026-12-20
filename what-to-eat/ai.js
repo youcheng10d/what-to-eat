@@ -10,7 +10,7 @@
   const CFG_KEY = "wte.aiCfg";
   const CACHE_VERSION = 1;
   const NUTRI_LIMIT = 400;
-  // 罗盘：AI 在线时直接等 AI 解签（实测 24–33s，超时给 45s，失败才降级本地签）；离线则直接本地签。
+  // 罗盘：AI 在线时直接等 AI 解签（DeepSeek-V4.1-Flash 实测约 1–3s；45s 只是给上游 429 重试留的保险，失败才降级本地签）；离线则直接本地签。
   // 营养拆解是后台校准——本地算式已经秒出，用户可以边看边等，超时放宽到 15s。
   // 视觉接口实测 13.7s，单独给 20s；2.5s 时界面已先出手动标签，不阻塞体验。
   const TIMEOUT = 2500;
@@ -623,27 +623,36 @@
     // 缓存里是本地签而现在连得上：仍然给 AI 一次机会，不让一次网络抖动锁死一整天
     if (hit && !isLocalHit) return Object.assign({}, hit, { source: hit.source + "-cache" });
     if (typeof navigator !== "undefined" && navigator.onLine === false) return localOracle(text);
-    try {
-      const res = await call("/oracle", { text }, TIMEOUT_ORACLE);
-      const out = {
-        source: "ai",
-        sign: res.sign || "",
-        topic: res.topic || "",
-        constraints: {
-          category: res.category || "",
-          tags: Array.isArray(res.tags) ? res.tags : [],
-          flavors: Array.isArray(res.flavors) ? res.flavors : [],
-          avoid: Array.isArray(res.avoid) ? res.avoid : [],
-        },
-        why: res.why || "",
-        seed: hash(text + "|" + today()),
-      };
-      cachePut("oracle", key, out);
-      return out;
-    } catch (e) {
-      // 失败（超时/网络/5xx）不写缓存：同一句话下次还要有机会拿到 AI 签
-      return localOracle(text);
+    // Worker 上游偶发 429（网关回 502）时，换一次全新请求往往就能拿到 AI 签：最多换 3 次，
+    // 整体仍受 45s 预算约束；只有真超时（用户已经等了很久）才不再试，直接回本地签。
+    const deadline = Date.now() + TIMEOUT_ORACLE;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 220));
+      if (Date.now() > deadline - 1200) break;
+      try {
+        const res = await call("/oracle", { text }, Math.max(1200, deadline - Date.now()));
+        const out = {
+          source: "ai",
+          sign: res.sign || "",
+          topic: res.topic || "",
+          constraints: {
+            category: res.category || "",
+            tags: Array.isArray(res.tags) ? res.tags : [],
+            flavors: Array.isArray(res.flavors) ? res.flavors : [],
+            avoid: Array.isArray(res.avoid) ? res.avoid : [],
+          },
+          why: res.why || "",
+          seed: hash(text + "|" + today()),
+        };
+        cachePut("oracle", key, out);
+        return out;
+      } catch (e) {
+        // 超时（AbortError）不再追加请求；502/网络抖动则换新请求重试
+        if ((e && e.name === "AbortError") || /abort/i.test(String((e && e.message) || ""))) break;
+      }
     }
+    // 失败（超时/网络/5xx）不写缓存：同一句话下次还要有机会拿到 AI 签
+    return localOracle(text);
   }
 
   // 网络恢复（例如刚挂上梯子）时清掉离线探测缓存，下一次操作立即重试 AI，不用干等 TTL

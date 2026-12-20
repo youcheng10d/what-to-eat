@@ -294,12 +294,13 @@ wrangler deploy
 | 变量 | 位置 | 说明 |
 | --- | --- | --- |
 | `AI_BASE` | wrangler.toml `[vars]` | 默认 `https://api.siliconflow.cn/v1` |
-| `TEXT_MODEL` | wrangler.toml `[vars]` | 默认 `zai-org/GLM-5.3-Flash` |
+| `TEXT_MODEL` | wrangler.toml `[vars]` | 罗盘解签专用，默认 `deepseek-ai/DeepSeek-V4.1-Flash`；**不要换成会思考的模型**（`GLM-5.3-Flash` 不认 `enable_thinking:false`，会先写两三千字推理、拖到 20–30 秒） |
 | `NUTRITION_MODEL` | wrangler.toml `[vars]` | 营养拆解专用，默认 `Qwen/Qwen3.6-35B-A3B` |
 | `VISION_BASE` | wrangler.toml `[vars]` | 默认同 `AI_BASE` |
 | `VISION_MODEL` | wrangler.toml `[vars]` | 默认 `Qwen/Qwen3-VL-8B-Instruct` |
 | `AI_KEY` | secret | 文本与营养模型 key |
-| `VISION_KEY` | secret | 视觉模型 key，留空回落到 `AI_KEY` |
+| `AI_KEYS` | secret | 可选：多把 key 用英文逗号分隔，按请求轮转、某把 429 立刻换下一把；同账号子 key 共用 RPM 配额，要扩并发得用不同账号的 key |
+| `VISION_KEY` | secret | 视觉模型 key，留空回落到 `AI_KEY`（视觉要单独多 key 时用 `VISION_KEYS`） |
 
 ### 3. 跑回归（2 分钟）
 
