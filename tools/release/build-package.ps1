@@ -58,21 +58,19 @@ Remove-Item (Join-Path $SRC 'docs\images\ai-preview') -Recurse -Force -ErrorActi
 Remove-Item (Join-Path $SRC 'docs\collab') -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $SRC 'docs\superpowers') -Recurse -Force -ErrorAction SilentlyContinue
 Get-ChildItem (Join-Path $SRC 'docs') -Recurse -File | Where-Object { $_.Name -like '*讨论稿*' -or $_.Name -like '*操作指南*' -or $_.Name -like '*云健AI版*' -or $_.Name -like '*演示视频生成规格*' -or $_.Name -like '*配音交接*' -or $_.Name -like '.*_last_replied' } | ForEach-Object { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue }
+# 未被任何文档 / 代码引用的旧图与 blog 素材不进包（仓库保留；fig01-home.jpg 仍被 tools/ui-audit/portrait-check.mjs 作为默认样例引用）
+foreach ($u in @('docs\images\fig13-oracle.jpg', 'docs\images\profile-hero.png')) {
+  Remove-Item (Join-Path $SRC $u) -Force -ErrorAction SilentlyContinue
+}
+Remove-Item (Join-Path $SRC 'docs\blog\assets\v232') -Recurse -Force -ErrorAction SilentlyContinue
 
 # —— 02 作品介绍文档 ——
 $docDir = Join-Path $OUT '02-作品介绍文档'
-Copy-Item (Join-Path $ROOT 'docs\作品介绍文档.md') (Join-Path $docDir '作品介绍文档.md')
-# Markdown 里引用的配图一并复制到 02\images，保证在 02 目录里直接打开 Markdown 也能看到图
+# Markdown 源改指向 01-源码/docs/images，不在 02 重复复制 17 张配图（docx 已内嵌图片，不受影响）
 $mdText = Get-Content (Join-Path $ROOT 'docs\作品介绍文档.md') -Raw -Encoding UTF8
-$figs = [regex]::Matches($mdText, '!\[[^\]]*\]\(images/([^)]+)\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
-if ($figs.Count -gt 0) {
-  $imgOut = Join-Path $docDir 'images'
-  New-Item -ItemType Directory -Force $imgOut | Out-Null
-  foreach ($f in $figs) {
-    $p = Join-Path $ROOT ('docs\images\' + $f)
-    if (Test-Path $p) { Copy-Item $p (Join-Path $imgOut $f) }
-  }
-}
+$mdText = $mdText -replace '\]\(images/', '](../01-源码/docs/images/'
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText((Join-Path $docDir '作品介绍文档.md'), $mdText, $utf8NoBom)
 $docx = Join-Path $ROOT 'dist\吃嘛-作品介绍文档.docx'
 if (Test-Path $docx) {
   Copy-Item $docx (Join-Path $docDir '吃嘛-作品介绍文档.docx')
@@ -134,7 +132,7 @@ if (Test-Path $photoDir) {
 
 ## 目录
 - 01-源码：当前完整源码（含 ai-worker）、测试、工具、文档；what-to-eat/index.html 可直接双击运行
-- 02-作品介绍文档：Word 版 吃嘛-作品介绍文档.docx + Markdown 源（含配图 images/）
+- 02-作品介绍文档：Word 版 吃嘛-作品介绍文档.docx + Markdown 源（配图引用 ../01-源码/docs/images/，不重复占体积）
 - 03-演示视频：吃嘛-演示视频-v2.6.3-国赛版.mp4（1080×1920，30fps，7 分 29 秒，内嵌字幕与配音）
 - 04-离线体验：约 2.9MB 单文件离线版（样式、数据、脚本、boot 资源全部内联）
 - 05-界面截图：首页、口味档案、使用说明、三卡、本周食记（前/后）、一周菜单（还原态）
@@ -168,6 +166,7 @@ node tests/parse-intent.mjs
 - 演示视频台词本见 01-源码/docs/演示视频台词本-v3-国赛版.md。
 - 作品介绍文档由 docs/作品介绍文档.md 经 tools/release/build-docx.py 生成。
 - 06 仅放样例照片；完整线下素材不随包分发，可从仓库 what-to-eat/data/raw 导出。
+- B 站 / 抖音封面为运营物料，不随作品包分发。
 "@ | Set-Content (Join-Path $OUT '00-先看这里.md') -Encoding UTF8
 
 $files = Get-ChildItem $OUT -Recurse -File
