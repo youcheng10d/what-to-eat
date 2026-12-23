@@ -66,7 +66,7 @@ Remove-Item (Join-Path $SRC 'docs\blog\assets\v232') -Recurse -Force -ErrorActio
 
 # —— 02 作品介绍文档 ——
 $docDir = Join-Path $OUT '02-作品介绍文档'
-# Markdown 源改指向 01-源码/docs/images，不在 02 重复复制 17 张配图（docx 已内嵌图片，不受影响）
+# Markdown 源改指向 01-源码/docs/images，不在 02 重复复制 18 张配图（docx 已内嵌图片，不受影响）
 $mdText = Get-Content (Join-Path $ROOT 'docs\作品介绍文档.md') -Raw -Encoding UTF8
 $mdText = $mdText -replace '\]\(images/', '](../01-源码/docs/images/'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
