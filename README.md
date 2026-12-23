@@ -11,6 +11,7 @@
 
 **在线体验：<https://youcheng10d.github.io/what-to-eat/>**（手机浏览器打开效果最佳）
 **Flash：<https://youcheng10d.github.io/what-to-eat/flash/>**（无 AI，纯规则引擎）
+**演示视频（B 站）：<https://www.bilibili.com/video/BV1sCUDzdEoT>**（7 分 29 秒，1080×1920，内嵌字幕与配音）
 **AI 协作记录：[docs/AI-Collaboration.md](docs/AI-Collaboration.md)**（每次迭代的人机分工、Prompt 与返工记录）
 
 v2.6.3 （全国计算机应用能力与数字素养大赛 & 第九届传智杯 AI 创新应用挑战赛参赛作品） · What to Eat

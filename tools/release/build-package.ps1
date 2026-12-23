@@ -14,11 +14,11 @@ $SRC = Join-Path $OUT '01-源码'
 Copy-Item (Join-Path $ROOT 'what-to-eat') (Join-Path $SRC 'what-to-eat') -Recurse
 Remove-Item (Join-Path $SRC 'what-to-eat\data\raw') -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $SRC 'what-to-eat\original') -Recurse -Force -ErrorAction SilentlyContinue
-Get-ChildItem (Join-Path $SRC 'what-to-eat') -Recurse -File -Filter *.mp4 | Remove-Item -Force -ErrorAction SilentlyContinue
-Get-ChildItem (Join-Path $SRC 'what-to-eat') -Recurse -File -Filter *.zip | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem (Join-Path $SRC 'what-to-eat') -Recurse -File -Filter *.mp4 | ForEach-Object { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue }
+Get-ChildItem (Join-Path $SRC 'what-to-eat') -Recurse -File -Filter *.zip | ForEach-Object { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue }
 # 源码包里不放演示视频、node_modules 和海报预览图，视频统一放 03
-Get-ChildItem $SRC -Recurse -File -Filter *.mp4 | Remove-Item -Force -ErrorAction SilentlyContinue
-Get-ChildItem $SRC -Recurse -Directory -Filter node_modules | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem $SRC -Recurse -File -Filter *.mp4 | ForEach-Object { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue }
+Get-ChildItem $SRC -Recurse -Directory -Filter node_modules | ForEach-Object { Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
 Remove-Item (Join-Path $SRC 'docs\images\ai-preview') -Recurse -Force -ErrorAction SilentlyContinue
 
 foreach ($f in @('README.md', 'LICENSE', 'CONTRIBUTING.md')) {
@@ -46,14 +46,18 @@ $bigCovers = @('_ai-bg-cover.png', 'cover-douyin.png', 'douyin-cover-3x4.png', '
 foreach ($img in $bigCovers) {
   Remove-Item (Join-Path $SRC ('docs\images\' + $img)) -Force -ErrorAction SilentlyContinue
 }
+# B站/抖音封面等运营用图不进源码包（README / 作品介绍均未引用）
+Get-ChildItem (Join-Path $SRC 'docs\images') -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -like '*B站封面*' -or $_.Name -like '*抖音封面*' -or $_.Name -like 'douyin-cover*' } |
+  ForEach-Object { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue }
 # docs/tools 复制完再清一次：源码包里不放演示视频与 node_modules
-Get-ChildItem $SRC -Recurse -File -Filter *.mp4 | Remove-Item -Force -ErrorAction SilentlyContinue
-Get-ChildItem $SRC -Recurse -Directory -Filter node_modules | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem $SRC -Recurse -File -Filter *.mp4 | ForEach-Object { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue }
+Get-ChildItem $SRC -Recurse -Directory -Filter node_modules | ForEach-Object { Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
 Remove-Item (Join-Path $SRC 'docs\images\ai-preview') -Recurse -Force -ErrorAction SilentlyContinue
 # 内部协作文档不进提交包：协作板、讨论稿、录制操作指南、旧版云健脚本、含本机路径的配音规格/交接、内部设计稿
 Remove-Item (Join-Path $SRC 'docs\collab') -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $SRC 'docs\superpowers') -Recurse -Force -ErrorAction SilentlyContinue
-Get-ChildItem (Join-Path $SRC 'docs') -Recurse -File | Where-Object { $_.Name -like '*讨论稿*' -or $_.Name -like '*操作指南*' -or $_.Name -like '*云健AI版*' -or $_.Name -like '*演示视频生成规格*' -or $_.Name -like '*配音交接*' -or $_.Name -like '.*_last_replied' } | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem (Join-Path $SRC 'docs') -Recurse -File | Where-Object { $_.Name -like '*讨论稿*' -or $_.Name -like '*操作指南*' -or $_.Name -like '*云健AI版*' -or $_.Name -like '*演示视频生成规格*' -or $_.Name -like '*配音交接*' -or $_.Name -like '.*_last_replied' } | ForEach-Object { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue }
 
 # —— 02 作品介绍文档 ——
 $docDir = Join-Path $OUT '02-作品介绍文档'
@@ -125,6 +129,7 @@ if (Test-Path $photoDir) {
 纯静态前端，无框架、无后端；AI 只做“理解”，不做挑选与热量计算。
 
 - 在线：https://youcheng10d.github.io/what-to-eat/
+- 演示视频（B 站）：https://www.bilibili.com/video/BV1sCUDzdEoT（7 分 29 秒国赛版，包内 03 同片）
 - 离线主路径：04-离线体验/吃嘛-离线版.html（双击即开，无需网络）
 
 ## 目录
