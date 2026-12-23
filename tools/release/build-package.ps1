@@ -50,21 +50,48 @@ foreach ($img in $bigCovers) {
 Get-ChildItem $SRC -Recurse -File -Filter *.mp4 | Remove-Item -Force -ErrorAction SilentlyContinue
 Get-ChildItem $SRC -Recurse -Directory -Filter node_modules | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $SRC 'docs\images\ai-preview') -Recurse -Force -ErrorAction SilentlyContinue
-# 讨论稿与录制操作指南是内部协作文档，不进提交包
-Get-ChildItem (Join-Path $SRC 'docs') -Recurse -File | Where-Object { $_.Name -like '*讨论稿*' -or $_.Name -like '*操作指南*' } | Remove-Item -Force -ErrorAction SilentlyContinue
-Copy-Item (Join-Path $ROOT 'docs\作品介绍文档.md') (Join-Path $OUT '02-作品介绍文档\作品介绍文档.md')
-@"
+# 内部协作文档不进提交包：协作板、讨论稿、录制操作指南、旧版云健脚本、含本机路径的配音规格/交接、内部设计稿
+Remove-Item (Join-Path $SRC 'docs\collab') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $SRC 'docs\superpowers') -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem (Join-Path $SRC 'docs') -Recurse -File | Where-Object { $_.Name -like '*讨论稿*' -or $_.Name -like '*操作指南*' -or $_.Name -like '*云健AI版*' -or $_.Name -like '*演示视频生成规格*' -or $_.Name -like '*配音交接*' -or $_.Name -like '.*_last_replied' } | Remove-Item -Force -ErrorAction SilentlyContinue
+
+# —— 02 作品介绍文档 ——
+$docDir = Join-Path $OUT '02-作品介绍文档'
+Copy-Item (Join-Path $ROOT 'docs\作品介绍文档.md') (Join-Path $docDir '作品介绍文档.md')
+# Markdown 里引用的配图一并复制到 02\images，保证在 02 目录里直接打开 Markdown 也能看到图
+$mdText = Get-Content (Join-Path $ROOT 'docs\作品介绍文档.md') -Raw -Encoding UTF8
+$figs = [regex]::Matches($mdText, '!\[[^\]]*\]\(images/([^)]+)\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+if ($figs.Count -gt 0) {
+  $imgOut = Join-Path $docDir 'images'
+  New-Item -ItemType Directory -Force $imgOut | Out-Null
+  foreach ($f in $figs) {
+    $p = Join-Path $ROOT ('docs\images\' + $f)
+    if (Test-Path $p) { Copy-Item $p (Join-Path $imgOut $f) }
+  }
+}
+$docx = Join-Path $ROOT 'dist\吃嘛-作品介绍文档.docx'
+if (Test-Path $docx) {
+  Copy-Item $docx (Join-Path $docDir '吃嘛-作品介绍文档.docx')
+} else {
+  @"
 # 作品介绍文档（占位说明）
 
 - 当前 Markdown 版：作品介绍文档.md（与仓库 docs/作品介绍文档.md 同步）
-- 提交用 docx 请按此 Markdown 重新导出，并确认文中的版本号、导航名称、探索玩法截图已更新。
-"@ | Set-Content (Join-Path $OUT '02-作品介绍文档\请替换为最新docx.md') -Encoding UTF8
-@"
+- 提交用 docx 请运行 python tools/release/build-docx.py docs/作品介绍文档.md dist/吃嘛-作品介绍文档.docx 生成。
+"@ | Set-Content (Join-Path $docDir '请替换为最新docx.md') -Encoding UTF8
+}
+
+# —— 03 演示视频 ——
+$video = Join-Path $ROOT '吃嘛-演示视频-v2.6.3-国赛版.mp4'
+if (Test-Path $video) {
+  Copy-Item $video (Join-Path $OUT '03-演示视频\吃嘛-演示视频-v2.6.3-国赛版.mp4')
+} else {
+  @"
 # 演示视频（待放入）
 
-把新版演示视频（mp4）放在本目录，建议 3 分钟内，顺序：
-推荐 → 三卡 → 营养算式 → 罗盘 → 淘汰赛 → 本周食记 → 一周菜单 → 双击离线包。
+把新版演示视频（mp4）放在本目录。
 "@ | Set-Content (Join-Path $OUT '03-演示视频\请放入新版演示视频.md') -Encoding UTF8
+}
 
 # —— 04 离线体验 ——
 Copy-Item (Join-Path $ROOT 'dist\吃嘛-离线版.html') (Join-Path $OUT '04-离线体验\吃嘛-离线版.html')
@@ -85,9 +112,8 @@ if (Test-Path $photoDir) {
 @"
 # 数据采集素材说明
 
-本目录只放 6 张样例照片，证明线下逐档口拍摄与 OCR 结构化流程。
-完整素材（汇百味 + 北山苑，数百张）沿用旧包 `吃嘛-参赛提交包\04-数据采集素材`，
-或从仓库 `what-to-eat/data/raw` 重新导出。
+本目录放 6 张样例照片，证明线下逐档口拍摄与 OCR 结构化流程。
+完整素材（汇百味 + 北山苑，数百张）不随包分发，可从仓库 `what-to-eat/data/raw` 导出。
 "@ | Set-Content (Join-Path $OUT '06-数据采集素材\说明.md') -Encoding UTF8
 
 # —— 00 先看这里 ——
@@ -103,11 +129,11 @@ if (Test-Path $photoDir) {
 
 ## 目录
 - 01-源码：当前完整源码（含 ai-worker）、测试、工具、文档；what-to-eat/index.html 可直接双击运行
-- 02-作品介绍文档：Markdown 版 + docx 占位说明（需重新导出）
-- 03-演示视频：待放入新版 mp4
-- 04-离线体验：约 2.3MB 单文件离线版
-- 05-界面截图：375/390 首屏、食记、菜单、三卡、帮助
-- 06-数据采集素材：6 张样例 + 完整素材说明
+- 02-作品介绍文档：Word 版 吃嘛-作品介绍文档.docx + Markdown 源（含配图 images/）
+- 03-演示视频：吃嘛-演示视频-v2.6.3-国赛版.mp4（1080×1920，30fps，7 分 29 秒，内嵌字幕与配音）
+- 04-离线体验：约 2.9MB 单文件离线版（样式、数据、脚本、boot 资源全部内联）
+- 05-界面截图：首页、口味档案、使用说明、三卡、本周食记（前/后）、一周菜单（还原态）
+- 06-数据采集素材：6 张样例照片 + 素材说明
 
 ## 本版重点（$VERSION）
 - 档口直达：输入档口名（完整名或唯一前缀）提示已选档口，只推荐该档口菜品；其他条件照常放宽
@@ -133,10 +159,10 @@ node tests/data-lint.mjs
 node tests/parse-intent.mjs
 ``````
 
-## 仍需替换
-1. 02 的 docx：按 Markdown 重新导出
-2. 03 的视频：按新功能重录
-3. 06 的完整照片：如评委会要求完整素材，从旧包复制
+## 说明
+- 演示视频台词本见 01-源码/docs/演示视频台词本-v3-国赛版.md。
+- 作品介绍文档由 docs/作品介绍文档.md 经 tools/release/build-docx.py 生成。
+- 06 仅放样例照片；完整线下素材不随包分发，可从仓库 what-to-eat/data/raw 导出。
 "@ | Set-Content (Join-Path $OUT '00-先看这里.md') -Encoding UTF8
 
 $files = Get-ChildItem $OUT -Recurse -File

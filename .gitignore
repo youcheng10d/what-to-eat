@@ -16,8 +16,12 @@ siliconflow-api-key-*.txt
 tools/nutrition-report.json
 
 # 参赛提交包与本地备份（体积大，走网盘/Release 分发，不进仓库）
-吃嘛-参赛提交包/
+吃嘛-参赛提交包*/
+吃嘛-完整作品-*.zip
 backups/
+# 本地验收产物与设计试验目录
+dogfood-output*/
+what-to-eat-design-test/
 
 # 演示视频（几十 MB，上传到 Release 或网盘，不进仓库）
 *.mp4
