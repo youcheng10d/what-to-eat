@@ -72,6 +72,7 @@ $mdText = $mdText -replace '\]\(images/', '](../01-源码/docs/images/'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $docDir '作品介绍文档.md'), $mdText, $utf8NoBom)
 $docx = Join-Path $ROOT 'dist\吃嘛-作品介绍文档.docx'
+$pdf = Join-Path $ROOT 'dist\吃嘛-技术文档.pdf'
 if (Test-Path $docx) {
   Copy-Item $docx (Join-Path $docDir '吃嘛-作品介绍文档.docx')
 } else {
@@ -81,6 +82,15 @@ if (Test-Path $docx) {
 - 当前 Markdown 版：作品介绍文档.md（与仓库 docs/作品介绍文档.md 同步）
 - 提交用 docx 请运行 python tools/release/build-docx.py docs/作品介绍文档.md dist/吃嘛-作品介绍文档.docx 生成。
 "@ | Set-Content (Join-Path $docDir '请替换为最新docx.md') -Encoding UTF8
+}
+if (Test-Path $pdf) {
+  Copy-Item $pdf (Join-Path $docDir '吃嘛-技术文档.pdf')
+} else {
+  @"
+# 技术文档 PDF 待生成
+
+运行 tools/release/export-pdf.ps1 把 dist/吃嘛-作品介绍文档.docx 导出为 dist/吃嘛-技术文档.pdf（≤30 页）。
+"@ | Set-Content (Join-Path $docDir '请生成技术文档PDF.md') -Encoding UTF8
 }
 
 # —— 03 演示视频 ——
@@ -132,7 +142,7 @@ if (Test-Path $photoDir) {
 
 ## 目录
 - 01-源码：当前完整源码（含 ai-worker）、测试、工具、文档；what-to-eat/index.html 可直接双击运行
-- 02-作品介绍文档：Word 版 吃嘛-作品介绍文档.docx + Markdown 源（配图引用 ../01-源码/docs/images/，不重复占体积）
+- 02-作品介绍文档：吃嘛-技术文档.pdf（赛道 2.3 要求的 PDF 技术文档，≤30 页）+ 同内容 Word 版 吃嘛-作品介绍文档.docx + Markdown 源（配图引用 ../01-源码/docs/images/，不重复占体积）
 - 03-演示视频：吃嘛-演示视频-v2.6.3-国赛版.mp4（1080×1920，30fps，7 分 29 秒，内嵌字幕与配音）
 - 04-离线体验：约 2.9MB 单文件离线版（样式、数据、脚本、boot 资源全部内联）
 - 05-界面截图：首页、口味档案、使用说明、三卡、本周食记（前/后）、一周菜单（还原态）
@@ -164,7 +174,8 @@ node tests/parse-intent.mjs
 
 ## 说明
 - 演示视频台词本见 01-源码/docs/演示视频台词本-v3-国赛版.md。
-- 作品介绍文档由 docs/作品介绍文档.md 经 tools/release/build-docx.py 生成。
+- 技术文档（作品介绍文档）由 docs/作品介绍文档.md 经 tools/release/build-docx.py 生成 docx（吃嘛-作品介绍文档.docx），再由 tools/release/export-pdf.ps1 导出 PDF（吃嘛-技术文档.pdf）；赛道详情称「技术文档」、提交表单称「作品介绍文档」，为同一份（PDF，≤30 页）。
+- 包内不含任何真实 API Key；AI 配置见 01-源码/ai-worker/wrangler.toml、README 的「10 分钟极速复现」与 docs/AI-Collaboration.md。
 - 06 仅放样例照片；完整线下素材不随包分发，可从仓库 what-to-eat/data/raw 导出。
 - B 站 / 抖音封面为运营物料，不随作品包分发。
 "@ | Set-Content (Join-Path $OUT '00-先看这里.md') -Encoding UTF8

@@ -221,6 +221,10 @@ def add_figure_row(items):
                 with Image.open(ip) as im:
                     iw, ih = im.size
                 w = min(14.2, colw - 0.4) if is_wide else min(7.1, colw - 0.6)
+                # 限高：长截图按列宽等比放大后会超出页面，图注被挤出并被 Word 裁掉
+                max_h_cm = 20.0
+                if w * ih / iw > max_h_cm:
+                    w = max_h_cm * iw / ih
                 run = p.add_run()
                 run.add_picture(str(ip), width=Cm(w))
                 cp = cell.add_paragraph()

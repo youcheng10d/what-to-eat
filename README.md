@@ -265,6 +265,18 @@ AI 只接在两端，不进入中间的抽签环节：
 
 ## 10 分钟极速复现
 
+**依赖清单（环境配置说明）**
+
+| 用途 | 需要 | 说明 |
+| --- | --- | --- |
+| 运行应用（必选） | 现代浏览器（Chrome / Edge / Safari） | 零依赖、零构建；双击 `what-to-eat/index.html`，或直接打开作品包里的 `04-离线体验/吃嘛-离线版.html` |
+| 跑回归测试（推荐） | Node.js ≥ 18 | 12 个脚本只用 Node 标准库，**无需 `npm install`**，不依赖测试框架 |
+| 自建 AI 代理（可选） | Node.js + `wrangler` + Cloudflare 账号 + 模型 API Key | 仅替换内置演示 Worker 时需要；不配置也能完整使用，AI 处自动降级并在界面标注 |
+| 重算数据 / 营养（可选） | PowerShell 7 + Python 3 | 日常复现不需要；产物已随仓库提交（`what-to-eat/data/`） |
+| 重拍界面截图（可选） | Python 3 + Pillow + Playwright（Chromium） | 仅 `tools/ui-audit/*.mjs` 与截图脚本需要 |
+
+**环境变量模板**见第 2 步的变量表：`wrangler.toml` 的 `[vars]`（`AI_BASE` / `TEXT_MODEL` / `NUTRITION_MODEL` / `VISION_BASE` / `VISION_MODEL`）+ `wrangler secret`（`AI_KEY`，可选 `AI_KEYS` / `VISION_KEY` / `VISION_KEYS`）；仓库不含任何真实 Key。
+
 ### 1. 跑起来（1 分钟，零依赖）
 
 直接双击打开 `what-to-eat/index.html` 即可，无需安装环境或依赖。
