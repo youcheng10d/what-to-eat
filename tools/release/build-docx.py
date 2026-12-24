@@ -17,12 +17,12 @@ doc = Document()
 
 # ---------- metadata ----------
 cp = doc.core_properties
-cp.title = '吃嘛 · 技术文档（作品介绍文档）'
+cp.title = '吃嘛 · 技术文档'
 cp.subject = '第九届传智杯 AI 创新应用挑战赛 · 技术文档（v2.6.3）'
 cp.author = '吃嘛（What to Eat）'
 cp.last_modified_by = '吃嘛（What to Eat）'
-cp.keywords = '吃嘛; 食堂推荐; Vibe Coding; 技术文档; 作品介绍文档; v2.6.3'
-cp.comments = '赛道详情 2.3 称「技术文档」（PDF，不超过 30 页），提交表单称「作品介绍文档」，为同一份文档。'
+cp.keywords = '吃嘛; 食堂推荐; Vibe Coding; 技术文档; v2.6.3'
+cp.comments = '赛道详情 2.3 要求的 PDF 技术文档（不超过 30 页），随参赛包提交。'
 cp.created = datetime.datetime(2026, 12, 24, 15, 0, 0)
 cp.modified = datetime.datetime(2026, 12, 24, 15, 0, 0)
 cp.last_printed = datetime.datetime(2026, 12, 24, 15, 0, 0)
