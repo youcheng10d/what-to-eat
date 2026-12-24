@@ -19,3 +19,5 @@ try {
   $word.Quit()
   [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
 }
+& py (Join-Path $PSScriptRoot 'set-pdf-meta.py') $inPath $outPath
+if ($LASTEXITCODE -ne 0) { throw 'set-pdf-meta.py failed' }
